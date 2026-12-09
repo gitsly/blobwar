@@ -299,4 +299,4 @@
           (create-sketch "Blob war" {:owner :player-1 })))
 
 (comment
-  (-main)) ; Evaluate the inner form to start the sketch from the REPL
+  (-main)) ; Evaluate the inner form (C-x C-e or C-M-x inside the block) to start the sketch from the REPL
