@@ -213,10 +213,8 @@
 
 (defn draw-state [state]
   (q/background 240)
-  (println "apa")
   (do-systems state (:systems state) ecs/draw-sys)
   ;;  (draw-circle (:circle-anim state))
-
   )
 
 
