@@ -26,6 +26,20 @@
 ;;(except [1 2 3] [2])
 ;;(except [1 2 3] 2)
 
+;; TODO: could this be a macro?
+(defn if-do
+  "If pred evals true apply fn over state, otherwise return state.
+  Also if do-fn would return nil, then return supplied state instead"
+  [state
+   pred ; thruthy?
+   do-fn]
+  (if pred
+    (let [ret (do-fn state)]
+      (if (nil? ret)
+        state
+        ret))
+    state))
+
 
 
 

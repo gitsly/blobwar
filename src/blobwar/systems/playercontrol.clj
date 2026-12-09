@@ -13,6 +13,7 @@
    [blobwar.components.common :as c]
    [euclidean.math.vector :as v]
    [euclidean.math.matrix :as m]
+   [utils.core :as u]
    [zprint.core :as zp]))
 
 ;; (let [m00 1
@@ -75,7 +76,7 @@
     (cond (= (:button event) :left) 
           (-> state 
               ;; If having entities selected, then give 'command'
-              (events/if-do (not no-selection?)
+              (u/if-do (not no-selection?)
                             #(events/post-event % {:id :command
                                                    :target (v/vector px py)
                                                    :action :move
@@ -84,14 +85,14 @@
 
               ;; DEBUG: otherwise, spawn a blob...
               ;; (if none selected)
-              (events/if-do no-selection?
+              (u/if-do no-selection?
                             #(events/post-event % {:id :spawn-blob
                                                    :owner (:owner state) :x px :y py }))
               )
           
           (= (:button event) :right) ; Post a no select eventa (Desellact all entities)
           (-> state
-              (events/if-do (not no-selection?)
+              (u/if-do (not no-selection?)
                             #(events/post-event % {:id :no-selection
                                                    :owner (:owner state)
                                                    :entities (keys selected-entity-kvs)})))
