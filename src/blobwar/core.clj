@@ -298,5 +298,5 @@
   (reset! main-sketch 
           (create-sketch "Blob war" {:owner :player-1 })))
 
-
-;; (-main) ; Uncomment and run when having used :headless REPL and cider-connect
+(comment
+  (-main)) ; Evaluate the inner form to start the sketch from the REPL
