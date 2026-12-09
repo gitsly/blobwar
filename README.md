@@ -1,7 +1,7 @@
 # Blobwar
 A minimalistic game written in clojure using quil for graphics.
 
-## Usage
+## Developement
 LightTable - open `core.clj` and press `Ctrl+Shift+Enter` to evaluate the file.
 
 Emacs - run cider, open `core.clj` and press `C-c C-k` to evaluate the file.
@@ -29,6 +29,15 @@ One can start the repl in headless mode
 Then connect to it in emacs using: cider-connect
 Once in REPL, manually call -main method to start the app.
 
+### Unit-testing
+These params can be adjusted  (by sliders etc)
+and units should spawn accordingly.
+> Use C-c C-t p in CIDER, which runs cider-test-run-project-tests. It runs every test namespace your REPL can find on its classpath.
+
+For it to find your tests, the REPL has to include the test/ folder:
+  * lein repl or cider-jack-in: includes it by default.
+
+
 ## Game play ideas
 ### how to get units
 Mobilization:
@@ -42,10 +51,10 @@ Mobilization:
   - Morale
   - Quantity
 
-These params can be adjusted  (by sliders etc)
-and units should spawn accordingly.
 
 ## TODO:
+
+## 
 
 ## 
 
