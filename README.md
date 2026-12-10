@@ -102,6 +102,17 @@ Emacs config:
 
 ## TODO:
 
+## Local client state
+ - A minimial client GUI that is presented before actually starting a game.
+ - Use `fsm` to control which state the game is currently in:
+### Main menu
+  * Start singleplayer game -> takes fsm into the active game state
+  * About (shows some general information about the game, + credits
+  * Join game
+  * Start server
+
+### Game session active (whats currently implemented now)
+
 ## Network support
  - Make a server -> client system where the server contains and updates the main state
  - Each client has a local interpolated state but the main state is driven by the server (update-state)
