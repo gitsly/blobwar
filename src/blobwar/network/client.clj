@@ -91,9 +91,14 @@
     :connect (do (some-> (:connection-id net) close!)
                  (assoc net :connection-id (connect! argument)))
     :disconnect (do (some-> (:connection-id net) close!)
-                    (dissoc net :connection-id :player-id :snapshots))
-    :host-server (do (server/start-server! argument)
-                     (assoc net :hosted-port argument))
+                    (dissoc net :connection-id :player-id :snapshot-rate :snapshots))
+    :host-server (if (server/running? argument)
+                   net
+                   (try (server/start-server! argument)
+                        (assoc net :hosted-port argument)
+                        (catch Exception exception
+                          (log "could not start server: " (.getMessage exception))
+                          net)))
     :stop-server (do (some-> (:hosted-port net) server/stop-server!)
                      (dissoc net :hosted-port))))
 
@@ -105,6 +110,7 @@
         id (:connection-id net)]
     (dorun (map #(send! id {:type :event :event %}) (:outbox net)))
     (assoc state :net (assoc net
+                             :now (System/currentTimeMillis)
                              :requests []
                              :outbox []
                              :inbox (if id (drain! id) [])))))
