@@ -6,19 +6,31 @@
 
 (def toggle-key-hint (str \u00A7 " toggles debug view"))
 
+(defn- network-summary
+  [net]
+  (when (:connection-id net)
+    (let [latest (peek (:snapshots net))]
+      {:player-id (:player-id net)
+       :hosting (:hosted-port net)
+       :tick (:tick latest)
+       :snapshot-age-ms (some->> (:received-at latest) (- (:now net)))
+       :players (count (:players latest))})))
+
 (defn summary
   "Minimal overview of the current state, for debugging"
   [state
    frame-rate]
   (let [entities (vals (get-in state [:entity :entities]))]
-    {:app-state (get-in state [:app :state])
-     :game-ongoing? (get-in state [:app :game-ongoing?])
-     :entities (count entities)
-     :selected (count (filter :selected entities))
-     :events (count (get-in state [:event :events]))
-     :dt (get-in state [:time :dt])
-     :fps (Math/round (double frame-rate))
-     :zoom (/ (Math/round (* 100.0 (get-in state [:navigation :zoom] 1))) 100.0)}))
+    (merge
+     {:app-state (get-in state [:app :state])
+      :session (get-in state [:app :session])
+      :entities (count entities)
+      :selected (count (filter :selected entities))
+      :events (count (get-in state [:event :events]))
+      :dt (get-in state [:time :dt])
+      :fps (Math/round (double frame-rate))
+      :zoom (/ (Math/round (* 100.0 (get-in state [:navigation :zoom] 1))) 100.0)}
+     (some->> (network-summary (:net state)) (hash-map :net)))))
 
 (defn- draw-text
   [state]
