@@ -4,24 +4,29 @@
 (ns blobwar.components.appfsm)
 
 (def app-fsm
-  {:main-menu {:resume :game
-               :escape :game
-               :singleplayer :game
+  {:main-menu {:singleplayer :game
                :join-game :join-game
-               :start-server :start-server
+               :start-server :connecting
                :about :about
                :quit :quit}
 
    :game {:escape :main-menu}
 
+   :online-game {:escape :main-menu}
+
    :about {:back :main-menu
            :escape :main-menu}
 
-   :join-game {:back :main-menu
+   :join-game {:connect :connecting
+               :back :main-menu
                :escape :main-menu}
 
-   :start-server {:back :main-menu
-                  :escape :main-menu}
+   :connecting {:connected :online-game
+                :cancel :main-menu
+                :escape :main-menu}
+
+   :connection-lost {:back :main-menu
+                     :escape :main-menu}
 
    :confirm-singleplayer {:confirm :game
                           :cancel :main-menu
@@ -31,47 +36,57 @@
                        :cancel :main-menu
                        :escape :main-menu}
 
-   :confirm-start-server {:confirm :start-server
+   :confirm-start-server {:confirm :connecting
                           :cancel :main-menu
                           :escape :main-menu}
 
    :quit {}})
 
 (def abort-confirmations
-  "Commands that would abort an ongoing game, and the state confirming it"
+  "Commands that would abort an ongoing session, and the state confirming it"
   {:singleplayer :confirm-singleplayer
    :join-game :confirm-join-game
    :start-server :confirm-start-server})
 
-(def requires-ongoing-game
-  "[state command] pairs only valid while a game is ongoing"
-  #{[:main-menu :resume]
-    [:main-menu :escape]})
+(def resume-commands #{:resume :escape})
 
 (defn transition
-  "Returns the next app state given current state, command and if a game is ongoing"
+  "Returns the next app state given current state, command and the ongoing
+  session (the app state to resume, or nil)"
   [app-state
    command
-   game-ongoing?]
+   session]
   (cond
-    (and (requires-ongoing-game [app-state command])
-         (not game-ongoing?)) app-state
+    (= command :failed) :connection-lost
 
-    (and game-ongoing?
+    (and (= app-state :main-menu)
+         (resume-commands command)) (or session app-state)
+
+    (and session
          (= app-state :main-menu)
          (abort-confirmations command)) (abort-confirmations command)
 
     :else (get-in app-fsm [app-state command] app-state)))
 
 (defn starts-new-game?
-  "True when the transition begins a fresh game session"
+  "True when the transition begins a fresh singleplayer session"
   [from command to]
   (and (= to :game)
        (not= from :game)
-       (not (#{:resume :escape} command))))
+       (not (resume-commands command))))
+
+(defn hosts-server?
+  "True when the transition starts a server in this application and joins it"
+  [from command to]
+  (and (= to :connecting)
+       (or (and (= from :main-menu) (= command :start-server))
+           (and (= from :confirm-start-server) (= command :confirm)))))
 
 (defn aborts-game?
-  "True when the transition aborts an ongoing game in favour of another session"
-  [from command]
-  (and (= command :confirm)
-       (contains? (set (vals abort-confirmations)) from)))
+  "True when the transition ends the ongoing session"
+  [from command to]
+  (or (and (= command :confirm)
+           (contains? (set (vals abort-confirmations)) from))
+      (and (= from :connecting) (not= to :online-game) (not= to from))
+      (= to :connection-lost)
+      (= to :quit)))
