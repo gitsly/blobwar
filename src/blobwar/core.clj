@@ -84,6 +84,13 @@
 (def start-state
   {:_INFO "Right mouse to PAN view, mouse wheel to zoom. Left mouse to select"
 
+   ;; Key bindings: key-code (or raw character) -> action
+   :keyboard {:key-codes {27 :escape
+                          38 :up
+                          40 :down
+                          10 :select}
+              :raw-keys {\u00A7 :toggle-debug}}
+
    :systems [
              (blobwar.systems.dbgview/->Sys "Debug text drawing system")
              (blobwar.systems.time/->Sys "Time system")
@@ -249,6 +256,25 @@
         (blobwar.systems.events/post-event ev)      
         (update-in path #(into (hash-set) (disj % button-id))))))
 
+(def escape-key-code 27)
+
+(defn key-action
+  "Resolves the action bound to a key event via the :keyboard bindings in state"
+  [keyboard event]
+  (or (get-in keyboard [:key-codes (:key-code event)])
+      (get-in keyboard [:raw-keys (:raw-key event)])))
+
+(defn- key-pressed
+  "Posts a :key-pressed event with the bound :action. Swallows ESC so it does not close the sketch"
+  [state event]
+  (when (= escape-key-code (:key-code event))
+    (set! (.key (qa/current-applet)) (char 0)))
+  (blobwar.systems.events/post-event
+   state
+   (merge {:id :key-pressed
+           :action (key-action (:keyboard state) event)}
+          event)))
+
 (defn create-sketch
   [title
    setup-parameters]
@@ -270,6 +296,7 @@
    :mouse-released mouse-released
    :mouse-dragged mouse-dragged
    :mouse-clicked mouse-clicked
+   :key-pressed key-pressed
 
    ;; navigation options. Note: this data is also passed along in the state!, nice...
    :navigation {:zoom 1 ; when zoom is less than 1.0, we're zoomed out, and > 1.0 is zoomed in
