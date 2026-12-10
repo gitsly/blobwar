@@ -28,6 +28,7 @@
 
    ;; Systems
    [blobwar.ecs.EcsSystem :as ecs]
+   [blobwar.ecs.run :as run]
    [blobwar.systems.dbgview]
    [blobwar.systems.command]
    [blobwar.systems.events]
@@ -142,20 +143,6 @@
   {:color (mod (+ (:color state) 0.7) 255)
    :angle (+ (:angle state) 0.01) })
 
-
-(defn do-systems 
-  "Calls fn over a set of systems, Assuming EcsSystem realizing"
-  [state
-   systems
-   fn]
-  (loop [systems systems
-         state state]
-    (if (empty? systems) 
-      state
-      (recur (rest systems)
-             (fn (first systems) state) ; Let each 'system' update the state
-             ))))
-
 ;; could this be implemented as a system in the ECS domain instead... perhaps...
 
 (defn get-actor-data
@@ -180,20 +167,13 @@
     res))
 
 
-(defn active-systems
-  "Systems for the current app state, followed by the always running :app group"
-  [state]
-  (let [systems (:systems state)]
-    (concat (get systems (get-in state [:app :state]) (:menu systems))
-            (:app systems))))
-
 (declare quit)
 
 (defn update-state
   [state]
   (reset! gamestate state)
   (let [new-state (-> state
-                      (do-systems (active-systems state) ecs/update-sys)
+                      (run/do-systems (run/active-systems state) ecs/update-sys)
 
                       (update-in [:actors (:owner state)] #(merge % (get-actor-data (:navigation state))))
                       (assoc-in [:actors (:owner state) :mouse :x] (q/mouse-x))
@@ -230,7 +210,7 @@
 
 (defn draw-state [state]
   (q/background 240)
-  (do-systems state (active-systems state) ecs/draw-sys)
+  (run/do-systems state (run/active-systems state) ecs/draw-sys)
   ;;  (draw-circle (:circle-anim state))
   )
 

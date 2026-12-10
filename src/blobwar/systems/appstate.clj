@@ -3,7 +3,6 @@
 ;; and the :escape key action.
 (ns blobwar.systems.appstate
   (:require
-   [quil.core :as q]
    [blobwar.ecs.EcsSystem :as ecs]
    [blobwar.systems.events :as events]
    [blobwar.components.appfsm :as fsm]
@@ -27,11 +26,12 @@
 (defn new-game
   "Resets the world to a fresh game session"
   [state]
-  (-> state
-      (assoc-in [:entity :entities] initial-entities)
-      (assoc-in [:navigation :position] [(/ (q/width) 2.0) (/ (q/height) 2.0)])
-      (assoc-in [:navigation :zoom] 1)
-      (assoc-in [:app :game-ongoing?] true)))
+  (let [{:keys [width height] :or {width 640 height 480}} (get-in state [:actors (:owner state)])]
+    (-> state
+        (assoc-in [:entity :entities] initial-entities)
+        (assoc-in [:navigation :position] [(/ width 2.0) (/ height 2.0)])
+        (assoc-in [:navigation :zoom] 1)
+        (assoc-in [:app :game-ongoing?] true))))
 
 (defn abort-game
   "Drops the ongoing game session"
