@@ -31,9 +31,15 @@
           (eu/get-entities state ::c/selectable)))
 
 
+(defn player-id
+  "The id owning the entities this client controls: assigned by the server when online"
+  [state]
+  (or (get-in state [:net :player-id]) (:owner state)))
+
 (defn select
   [entity
-   event]
+   event
+   player-id]
   (let [{[x y] :translation} entity
         {[x1 y1] :start 
          [x2 y2] :end } event
@@ -44,27 +50,22 @@
         _y1 (min y1 y2)
         _y2 (max y1 y2)
 
-        selected (if (and (> x _x1) (< x _x2)
-                          (> y _y1) (< y _y2))
-                   true
-                   false)]
-
-    ;; TODO: also check ownership of selectable
+        selected (and (= player-id (:owner entity))
+                      (> x _x1) (< x _x2)
+                      (> y _y1) (< y _y2))]
     (assoc entity :selected selected)))
 
 (defn deselect
   [entity
    event]
-  ;; TODO: also check ownership of selectable
   (assoc entity :selected false))
 
 
 (defn on-box-selection
   [state
    event]
-  (println "deselect all entities: " event)
   (-> state
-      (eu/apply-fn-on ::c/selectable #(select % event))))
+      (eu/apply-fn-on ::c/selectable #(select % event (player-id state)))))
 
 (defn on-no-selection
   "Deselect all entities"

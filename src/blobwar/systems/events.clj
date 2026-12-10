@@ -81,6 +81,13 @@
           new-state))
       state)))
 
+(defn handle-state
+  "Like handle, but handler-fn receives both the current state and the event"
+  [state
+   event-id
+   handler-fn]
+  (handle state event-id #(handler-fn state %)))
+
 (defrecord Sys[definition]
   ecs/EcsSystem ; Realizes the EcsSystem protocol
   (update-sys [_ state]

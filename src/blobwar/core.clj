@@ -28,6 +28,13 @@
 
    ;; Systems
    [blobwar.ecs.EcsSystem :as ecs]
+   [blobwar.ecs.run :as run]
+
+   ;; Networking
+   [blobwar.network.wire :as wire]
+   [blobwar.network.server :as server]
+   [blobwar.network.client :as client]
+   [blobwar.systems.netclient]
    [blobwar.systems.dbgview]
    [blobwar.systems.command]
    [blobwar.systems.events]
@@ -38,6 +45,8 @@
    [blobwar.systems.playercontrol]
    [blobwar.systems.selection]
    [blobwar.systems.time]
+   [blobwar.systems.appstate]
+   [blobwar.systems.menu]
    ))
 
 ;; TODO points
@@ -58,7 +67,9 @@
 
 
 (def main-sketch (atom nil)) ;; holds the main quil sketch (window)
-(def gamestate (atom {})) ;; Holds the gamestate (that becomes updated every game cycle)
+(def sketches (atom {})) ;; title -> quil sketch, all client windows in this JVM
+(def gamestate (atom {})) ;; Holds the gamestate of the main sketch (updated every game cycle)
+(def sketch-states (atom {})) ;; title -> latest state of each sketch
 ;;(zp/zprint @gamestate)
 
 ;;(->> (json/read-str (slurp "c:\\tmp\\signals.json") :key-fn keyword)
@@ -84,40 +95,55 @@
 (def start-state
   {:_INFO "Right mouse to PAN view, mouse wheel to zoom. Left mouse to select"
 
-   :systems [
-             (blobwar.systems.dbgview/->Sys "Debug text drawing system")
-             (blobwar.systems.time/->Sys "Time system")
-             (blobwar.systems.playercontrol/->Sys {:id :player-1 :description "Player control system"})
-             (blobwar.systems.drawing/->Sys "Drawing system")
-             (blobwar.systems.blobspawn/->Sys "Blob spawning system")
-             (blobwar.systems.selection/->Sys {:id :player-1 :description "Selection system"})
-             (blobwar.systems.movement/->Sys "Movement system")
-             (blobwar.systems.distance/->Sys "Distance system")
-             (blobwar.systems.command/->Sys "Command system" )
+   ;; Key bindings: key-code (or raw character) -> action
+   :keyboard {:key-codes {27 :escape
+                          38 :up
+                          40 :down
+                          10 :select
+                          8 :backspace}
+              :raw-keys {\u00A7 :toggle-debug}}
 
-             (blobwar.systems.events/->Sys "Event system")
-             ]
+   ;; Application phase, driven by the appstate system via the app fsm.
+   ;; :session is the app state of the ongoing session (resumable), or nil
+   :app {:state :main-menu
+         :session nil
+         :debug-visible? true
+         :menu {:focus 0}
+         :join {:address (str "localhost:" wire/default-port)}}
+
+   ;; Client network state, see blobwar.network.client and the netclient system
+   :net {}
+
+   ;; Systems grouped per app state. The group matching [:app :state] runs
+   ;; (falling back to :menu), followed by the :app group which always runs.
+   :systems {:game [(blobwar.systems.time/->Sys "Time system")
+                    (blobwar.systems.playercontrol/->Sys {:id :player-1 :description "Player control system"})
+                    (blobwar.systems.drawing/->Sys "Drawing system")
+                    (blobwar.systems.blobspawn/->Sys "Blob spawning system")
+                    (blobwar.systems.selection/->Sys {:id :player-1 :description "Selection system"})
+                    (blobwar.systems.movement/->Sys "Movement system")
+                    (blobwar.systems.distance/->Sys "Distance system")
+                    (blobwar.systems.command/->Sys "Command system")]
+
+             ;; Simulation runs on the server, entities arrive via the netclient system
+             :online-game [(blobwar.systems.playercontrol/->Sys {:id :player-1 :description "Player control system"})
+                           (blobwar.systems.drawing/->Sys "Drawing system")
+                           (blobwar.systems.selection/->Sys {:id :player-1 :description "Selection system"})]
+
+             :menu [(blobwar.systems.menu/->Sys "Menu system")]
+
+             :app [(blobwar.systems.netclient/->Sys "Network client system")
+                   (blobwar.systems.appstate/->Sys "App state system")
+                   (blobwar.systems.dbgview/->Sys "Debug text drawing system")
+                   (blobwar.systems.events/->Sys "Event system")]}
 
    ;;:mouse {   
    ;;        ;; Hash set of buttons pressed
    ;;        :button #{}}
 
    ;;
-   ;; Hash map of entities composing the game-world
-   ;; each entity has  
-   :entity {:entities (hash-map 0 {:name "Entity1"
-                                   :owner :player-1
-                                   :translation (v/vector 200 100)
-                                   :color [85 128 174 255]
-                                   :selected true 
-                                   :size 10 }
-                                1 {:name "Unselected"
-                                   :owner :player-1
-                                   :translation (v/vector 20 110)
-                                   :color [85 72 174 255]
-                                   :selected false 
-                                   :size 8}
-                                )}
+   ;; Hash map of entities composing the game-world, populated when a game starts
+   :entity {:entities {}}
 
    :circle-anim {:color 0
                  :angle 0 }})
@@ -136,20 +162,6 @@
   [state]
   {:color (mod (+ (:color state) 0.7) 255)
    :angle (+ (:angle state) 0.01) })
-
-
-(defn do-systems 
-  "Calls fn over a set of systems, Assuming EcsSystem realizing"
-  [state
-   systems
-   fn]
-  (loop [systems systems
-         state state]
-    (if (empty? systems) 
-      state
-      (recur (rest systems)
-             (fn (first systems) state) ; Let each 'system' update the state
-             ))))
 
 ;; could this be implemented as a system in the ECS domain instead... perhaps...
 
@@ -175,18 +187,27 @@
     res))
 
 
+(declare quit)
+
 (defn update-state
   [state]
-  (reset! gamestate state)
-  (-> state
-      (do-systems  (:systems state) ecs/update-sys)
+  (when (identical? (qa/current-applet) @main-sketch)
+    (reset! gamestate state))
+  (swap! sketch-states assoc (:title state) state)
+  (let [new-state (-> state
+                      client/exchange!
+                      (run/do-systems (run/active-systems state) ecs/update-sys)
 
-      (update-in [:actors (:owner state)] #(merge % (get-actor-data (:navigation state))))
-      (assoc-in [:actors (:owner state) :mouse :x] (q/mouse-x))
-      (assoc-in [:actors (:owner state) :mouse :y] (q/mouse-y))
+                      (update-in [:actors (:owner state)] #(merge % (get-actor-data (:navigation state))))
+                      (assoc-in [:actors (:owner state) :mouse :x] (q/mouse-x))
+                      (assoc-in [:actors (:owner state) :mouse :y] (q/mouse-y))
 
-      ;; to get some visual representation in scene... until rendering of entities is complete
-      (update-in  [:circle-anim] update-circle)))
+                      ;; to get some visual representation in scene... until rendering of entities is complete
+                      (update-in  [:circle-anim] update-circle))]
+    (when (= :quit (get-in new-state [:app :state]))
+      (client/exchange! new-state)
+      (quit))
+    new-state))
 
 
 (defn draw-circle
@@ -213,7 +234,7 @@
 
 (defn draw-state [state]
   (q/background 240)
-  (do-systems state (:systems state) ecs/draw-sys)
+  (run/do-systems state (run/active-systems state) ecs/draw-sys)
   ;;  (draw-circle (:circle-anim state))
   )
 
@@ -249,6 +270,25 @@
         (blobwar.systems.events/post-event ev)      
         (update-in path #(into (hash-set) (disj % button-id))))))
 
+(def escape-key-code 27)
+
+(defn key-action
+  "Resolves the action bound to a key event via the :keyboard bindings in state"
+  [keyboard event]
+  (or (get-in keyboard [:key-codes (:key-code event)])
+      (get-in keyboard [:raw-keys (:raw-key event)])))
+
+(defn- key-pressed
+  "Posts a :key-pressed event with the bound :action. Swallows ESC so it does not close the sketch"
+  [state event]
+  (when (= escape-key-code (:key-code event))
+    (set! (.key (qa/current-applet)) (char 0)))
+  (blobwar.systems.events/post-event
+   state
+   (merge {:id :key-pressed
+           :action (key-action (:keyboard state) event)}
+          event)))
+
 (defn create-sketch
   [title
    setup-parameters]
@@ -259,7 +299,7 @@
    :renderer :java2d ; a little blurrier , but able to draw texts 
 
    ;; setup function called only once, during sketch initialization.
-   :setup (fn [] (setup setup-parameters))
+   :setup (fn [] (setup (merge {:title title} setup-parameters)))
 
    :update (fn [state] (update-state state))
    :draw (fn[state] (draw-state state))
@@ -270,6 +310,9 @@
    :mouse-released mouse-released
    :mouse-dragged mouse-dragged
    :mouse-clicked mouse-clicked
+   :key-pressed key-pressed
+   ;; Closing the window ends any online session (connection and hosted server)
+   :on-close (fn [state] (client/exchange! (blobwar.systems.appstate/abort-game state)))
 
    ;; navigation options. Note: this data is also passed along in the state!, nice...
    :navigation {:zoom 1 ; when zoom is less than 1.0, we're zoomed out, and > 1.0 is zoomed in
@@ -287,19 +330,37 @@
 
 
 (defn quit
-  "closes down the main sketch and exits application"
+  "Closes the current sketch (when called from within one), otherwise the main sketch"
   []
-  (when @main-sketch
-    (.exit @main-sketch)))
+  (when-let [applet (or (qa/current-applet) @main-sketch)]
+    (swap! sketches #(into {} (remove (comp #{applet} val)) %))
+    (.exit applet)))
+
+(defn open-client!
+  "Opens another client window in this JVM, e.g. to test networking locally"
+  [title]
+  (let [sketch (create-sketch title {:owner :player-1})]
+    (swap! sketches assoc title sketch)
+    sketch))
+
+(defn run-headless-server
+  "Runs the dedicated server without any quil window, blocks while it runs"
+  [port]
+  (.join ^Thread (:tick-thread (server/start-server! port))))
 
 (defn -main
-  "Main entry point"
+  "Main entry point. Pass :server-headless [port] to only run a dedicated server"
   [& args]
   (println "In the absence of parantheses, chaos prevails")
-  (reset! main-sketch 
-          (create-sketch "Blob war" {:owner :player-1 })))
+  (if (= ":server-headless" (first args))
+    (run-headless-server (or (some-> (second args) parse-long) wire/default-port))
+    (reset! main-sketch (open-client! "Blob war"))))
 
 (comment
   ;; Evaluate the below inner form (C-M-x) to start the sketch from the REPL
   (-main)
+  ;; Dedicated server only, same as `lein run :server-headless 7777`
+  (future (-main ":server-headless" "7777"))
+  ;; A second client window in the same JVM
+  (open-client! "Blob war 2")
   ) 

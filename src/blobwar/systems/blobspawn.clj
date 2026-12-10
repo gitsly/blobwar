@@ -18,11 +18,11 @@
                      state (merge blob/default
                                   (let [{x :x
                                          y :y
-                                         owner :owner} %]
-                                    {:owner owner
-                                     :translation (v/vector x y)
-                                     ;;:commands [{:target (v/vector 0 0)}]
-                                     })))
+                                         owner :owner
+                                         color :color} %]
+                                    (merge {:owner owner
+                                            :translation (v/vector x y)}
+                                           (when color {:color color})))))
 
                     )))
 
