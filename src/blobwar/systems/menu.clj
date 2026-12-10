@@ -23,18 +23,12 @@
    :items [{:label "Yes" :command :confirm}
            {:label "No" :command :cancel}]})
 
-(defn- not-implemented-screen
-  [title]
-  {:title title
-   :text ["Not implemented yet."]
-   :items [back-item]})
-
 (defn screen
   "Derives the screen (title, text and items) to present for the app state"
   [app]
   (case (:state app)
     :main-menu {:title "Blob war"
-                :items (filterv #(or (:game-ongoing? app)
+                :items (filterv #(or (:session app)
                                      (not (:requires-ongoing-game %)))
                                 [{:label "Resume game" :command :resume :requires-ongoing-game true}
                                  {:label "Singleplayer" :command :singleplayer}
@@ -48,19 +42,42 @@
                    ""
                    "Credits: Martin Collberg"]
             :items [back-item]}
-    :join-game (not-implemented-screen "Join game")
-    :start-server (not-implemented-screen "Start server")
+    :join-game {:title "Join game"
+                :text ["Server address (host:port)"]
+                :field (get-in app [:join :address] "")
+                :items [{:label "Connect" :command :connect}
+                        back-item]}
+    :connecting {:title "Connecting"
+                 :text [(str (get-in app [:join :target]))]
+                 :items [{:label "Cancel" :command :cancel}]}
+    :connection-lost {:title "Connection lost"
+                      :text [(str (:lost-reason app))]
+                      :items [back-item]}
     :confirm-singleplayer (confirm-abort-screen "Start singleplayer game")
     :confirm-join-game (confirm-abort-screen "Join game")
     :confirm-start-server (confirm-abort-screen "Start server")
     {:title (name (:state app)) :items []}))
+
+(defn- content-top
+  [height
+   screen]
+  (+ (* height 0.3) (* line-height (count (:text screen))) 20))
+
+(defn field-rect
+  "[x y width height] of the text field of the screen, or nil"
+  [width
+   height
+   screen]
+  (when (:field screen)
+    [(/ (- width item-width) 2) (content-top height screen) item-width item-height]))
 
 (defn layout
   "Returns the screen items with an [x y width height] :rect in screen coordinates"
   [width
    height
    screen]
-  (let [items-top (+ (* height 0.3) (* line-height (count (:text screen))) 20)]
+  (let [items-top (+ (content-top height screen)
+                     (if (:field screen) (+ item-height (* 3 item-spacing)) 0))]
     (vec (map-indexed (fn [index item]
                         (assoc item :rect [(/ (- width item-width) 2)
                                            (+ items-top (* index (+ item-height item-spacing)))
@@ -93,8 +110,22 @@
            (some? item)
            #(events/post-event % {:id :app-command :command (:command item)})))
 
+(defn printable?
+  [character]
+  (and (char? character) (<= 32 (int character) 126)))
+
+(defn- edit-field
+  "Types into the join address field"
+  [state
+   event]
+  (cond
+    (= :backspace (:action event)) (update-in state [:app :join :address] #(subs % 0 (max 0 (dec (count %)))))
+    (and (nil? (:action event))
+         (printable? (:raw-key event))) (update-in state [:app :join :address] str (:raw-key event))))
+
 (defn- on-key
-  [items
+  [screen
+   items
    state
    event]
   (let [item-count (max 1 (count items))
@@ -105,7 +136,8 @@
       :up (move-focus -1)
       :down (move-focus 1)
       :select (select-item state (get items (focus state items)))
-      nil)))
+      (when (:field screen)
+        (edit-field state event)))))
 
 (defn- on-mouse-click
   [items
@@ -118,14 +150,15 @@
 
 (defn- system-fn
   [state]
-  (let [items (layout (q/width) (q/height) (screen (:app state)))
+  (let [current-screen (screen (:app state))
+        items (layout (q/width) (q/height) current-screen)
         {mouse-x :x mouse-y :y} (get-in state [:actors (:owner state) :mouse])
         hovered (item-index-at items mouse-x mouse-y)
         mouse-moved? (not= [mouse-x mouse-y] (get-in state [:app :menu :mouse]))]
     (-> state
         (assoc-in [:app :menu :mouse] [mouse-x mouse-y])
         (u/if-do (and mouse-moved? hovered) #(assoc-in % [:app :menu :focus] hovered))
-        (events/handle-state :key-pressed (partial on-key items))
+        (events/handle-state :key-pressed (partial on-key current-screen items))
         (events/handle-state :mouse-click (partial on-mouse-click items)))))
 
 (defn- draw-item
@@ -137,6 +170,18 @@
   (q/rect x y width height 6)
   (q/fill (if focused? 255 40))
   (q/text label (+ x (/ width 2)) (+ y (/ height 2))))
+
+(defn- draw-field
+  [[x y width height]
+   value]
+  (q/stroke 60)
+  (q/stroke-weight 2)
+  (q/fill 255)
+  (q/rect x y width height 2)
+  (q/fill 40)
+  (q/text-align :left :center)
+  (q/text (str value "_") (+ x 8) (+ y (/ height 2)))
+  (q/text-align :center :center))
 
 (defn- draw-menu
   [state]
@@ -155,6 +200,7 @@
     (q/text-size 14)
     (dorun (map-indexed #(q/text %2 (/ width 2) (+ (* height 0.3) (* %1 line-height)))
                         (:text current-screen)))
+    (some-> (field-rect width height current-screen) (draw-field (:field current-screen)))
     (dorun (map-indexed #(draw-item (= %1 focused) %2) items))
     (q/pop-style)
     (q/pop-matrix)))
