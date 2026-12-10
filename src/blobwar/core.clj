@@ -287,6 +287,7 @@
 
 
 (defn quit
+  "closes down the main sketch and exits application"
   []
   (when @main-sketch
     (.exit @main-sketch)))
