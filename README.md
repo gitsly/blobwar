@@ -11,6 +11,10 @@ Emacs/CIDER:
 
 Standalone: `lein run`. This will start the game.
 
+Dedicated server without any window: `lein run :server-headless [port]` (default port 7777).
+From the REPL: `(future (-main ":server-headless" "7777"))`, and `(open-client! "Blob war 2")`
+opens another client window in the same JVM to test networking locally.
+
 ### Unit-testing
 `C-c C-t p` in CIDER (`cider-test-run-project-tests`) runs every test namespace on the
 REPL classpath; `lein repl` / `cider-jack-in` include `test/` by default.
@@ -18,6 +22,8 @@ Without a REPL: `lein test`.
 ## Project layout
 - `blobwar.core` - quil sketch, start state (incl. `:keyboard` bindings), game loop (`update-state` / `draw-state`) and input handlers.
 - `blobwar.ecs.EcsSystem` - the system protocol: `update-sys` and `draw-sys`.
+- `blobwar.ecs.run` - quil free system runner (`do-systems`, `active-systems`), shared by client and server.
+- `blobwar.network` - `wire` (EDN line format, snapshot projection), `server` (dedicated server: sockets, tick loop) and `client` (connections, edge `exchange!`).
 - `blobwar.components` - specs that define components (`::moving`, `::translated`, `::selectable`), a blob behaviour FSM, and `appfsm` (application phases: main menu, game, ...).
 - `blobwar.entities` - `blob` spec and defaults; `utils` with entity query/update helpers (`get-entities`, `apply-fn-on`, `apply-fn-on-keys`, `add-entity`).
 - `blobwar.systems` - one `Sys` record per system (see below).
@@ -30,8 +36,9 @@ The whole game is one immutable state map. Entities live under `[:entity :entiti
 `clojure.spec`; systems select the entities they care about with `s/valid?`.
 
 Systems are records realizing `EcsSystem`, grouped per application state in
-`start-state :systems`. Each frame the group matching `[:app :state]` runs (`:game`, or
-`:menu` for every other screen), followed by the always running `:app` group. Every
+`start-state :systems`. Each frame the group matching `[:app :state]` runs (`:game`,
+`:online-game`, or `:menu` for every other screen), followed by the always running `:app`
+group. Every
 system gets the state and returns a new one:
 
 ```mermaid
@@ -66,24 +73,37 @@ action) to `[:app :state]`. Starting a new session while a game is ongoing goes 
 ```mermaid
 stateDiagram-v2
   [*] --> main_menu
-  main_menu --> game: singleplayer / resume / escape
-  main_menu --> confirm: singleplayer, join, server (game ongoing)
+  main_menu --> game: singleplayer
+  main_menu --> game: resume / escape (session game)
+  main_menu --> online_game: resume / escape (session online)
+  main_menu --> confirm: singleplayer, join, server (session ongoing)
   confirm --> game: confirm
   confirm --> join_game: confirm
-  confirm --> start_server: confirm
+  confirm --> connecting: confirm (start server)
   confirm --> main_menu: cancel / escape
   main_menu --> join_game
-  main_menu --> start_server
+  main_menu --> connecting: start server
   main_menu --> about
+  join_game --> connecting: connect
   join_game --> main_menu: back / escape
-  start_server --> main_menu: back / escape
+  connecting --> online_game: connected
+  connecting --> main_menu: cancel / escape
+  connecting --> connection_lost: failed
+  online_game --> connection_lost: failed
+  online_game --> main_menu: escape
+  connection_lost --> main_menu: back / escape
   about --> main_menu: back / escape
   game --> main_menu: escape
   main_menu --> quit
 ```
 
+`[:app :session]` holds the app state of the ongoing session (`:game` or `:online-game`),
+which resume returns to. Aborting a session (confirm, cancel, connection lost, quit or
+closing the window) closes the connection and stops a server hosted by this client.
+
 Keys are bound to actions under `:keyboard` in the state: ESC (escape), Up/Down/Enter
-(menu navigation), &sect; (toggle debug view).
+(menu navigation), Backspace, &sect; (toggle debug view). Unbound printable keys are typed
+into the Join game address field.
 
 ### Systems
 In execution order:
@@ -94,14 +114,44 @@ In execution order:
 | `:game` | `playercontrol` | Turns mouse events into game events: left click gives a move `:command` to selected entities, or `:spawn-blob` if none are selected; right click posts `:no-selection`; left drag posts `:box-selection`. |
 | `:game` | `drawing` | Draws entities matching the blob spec, highlighting selected ones. |
 | `:game` | `blobspawn` | Handles `:spawn-blob` by adding a blob entity. |
-| `:game` | `selection` | Handles `:box-selection` / `:no-selection` by setting `:selected`; draws the drag rectangle. |
+| `:game` | `selection` | Handles `:box-selection` / `:no-selection` by setting `:selected` (own entities only); draws the drag rectangle. |
 | `:game` | `movement` | For `::moving` entities: applies acceleration (capped by `:max-velocity`), then velocity. |
 | `:game` | `distance` | For `::translated` entities: stores `:distance` as a set of `[id distance]` to all others. |
 | `:game` | `command` | Handles `:command` by appending to the entity `:commands`; steers commanded entities toward the target and drops the command when within 5 units. |
-| `:menu` | `menu` | Draws the screen for the app state (main menu, about, placeholders, confirmations); mouse and keyboard select items, posting `:app-command`. |
-| `:app` | `appstate` | Applies `:app-command` / escape to the app FSM; starts, aborts and resumes games. |
-| `:app` | `dbgview` | Draws a short state summary (app state, entity/selection counts, dt, fps, zoom) and `:debug`; toggled by &sect;. |
+| `:online-game` | `playercontrol`, `drawing`, `selection` | As in `:game`; `:command` / `:spawn-blob` are forwarded to the server instead of handled locally. |
+| `:menu` | `menu` | Draws the screen for the app state (main menu, about, join address field, connecting, connection lost, confirmations); mouse and keyboard select items, posting `:app-command`. |
+| `:app` | `netclient` | Handles server messages (welcome, snapshots, disconnect), rebuilds interpolated entities from snapshots and forwards player events to `[:net :outbox]`. |
+| `:app` | `appstate` | Applies `:app-command` / escape to the app FSM; starts, aborts and resumes sessions, queues network requests (connect, host server, disconnect). |
+| `:app` | `dbgview` | Draws a short state summary (app state, session, entity/selection counts, dt, fps, zoom, network) and `:debug`; toggled by &sect;. |
 | `:app` | `events` | Marks all unprocessed events as processed. |
+
+## Networking
+A dedicated server owns the game state; clients render an interpolated copy of it and
+send player events. Plain TCP, one EDN message (a map with `:type`) per line.
+
+```mermaid
+sequenceDiagram
+  participant C as client (sketch)
+  participant S as server
+  C->>S: {:type :hello}
+  S->>C: {:type :welcome :player-id :player-1 :snapshot-rate 20}
+  loop every 3rd tick (20 Hz)
+    S->>C: {:type :snapshot :tick n :players #{..} :entities {..}}
+  end
+  C->>S: {:type :event :event {:id :command ..}}
+```
+
+- Server: ticks at 60 Hz (movement is per tick) running `netserver blobspawn movement
+  distance command events`. `netserver` turns client messages into events tagged with the
+  sender, forces the owner of spawned blobs and drops commands on entities the sender does
+  not own. Players get ids in join order; a leaving player is dropped, its blobs stay.
+- Snapshots leave out `:distance` (server only, input for blob behaviour) and `:selected`
+  (client local).
+- Client: the pure systems never do IO. `client/exchange!` runs at the edge of each frame:
+  it performs `[:net :requests]`, sends `[:net :outbox]` and drains received messages into
+  `[:net :inbox]`. Connections live in a registry, the state only holds the connection id.
+  Entities are interpolated one snapshot interval (50 ms) behind the latest snapshot.
+- Start server (menu) starts a server in the same JVM and joins it.
 
 ## Game play ideas
 ### how to get units
@@ -135,48 +185,9 @@ Emacs config:
 ## TODO:
 
 ## Network support
- - Make a server -> client system where the server contains and updates the main state
- - Each client has a local interpolated state but the main state is driven by the server (update-state)
- - clinets would instead call update-interpolated-client-state.
- - Events are sent to the server to drive game-state changes globally 
- - Wire the placeholder `:join-game` / `:start-server` screens (`menu` system, `appfsm`)
- 
-> Plan Ready for Review
- - Approach: a dedicated headless server owns the game state and
-   simulates at 60 Hz (movement is per tick). It sends full entity
-   snapshots at 20 Hz over plain TCP, one EDN message per line, with
-   no new dependencies.
+ - Delta snapshots instead of full entity maps
+ - Client side prediction for own blobs
 
- - Wire format: needs a #math/vector reader, since vectors print with
-   that tag. Snapshots leave out :distance and :selected.
-
- - Server: a pure core turns client messages into events tagged with
-   the sender. The server assigns player ids and rejects commands on
-   blobs the sender doesn't own. Disconnected players are dropped but
-   their blobs stay. Socket and tick-loop threads are kept in a
-   registry so they can be stopped and restarted from the REPL.
- - CLI: lein run :server-headless [port] starts the server without
-   opening any quil window.
- - Client: a new :online-game system group runs a netclient system. It
-   buffers and interpolates snapshots, keeps selection local, and
-   forwards :command / :spawn-blob to the server. Players can only
-   select their own blobs.
- - New app states: :connecting, :online-game and :connection-lost.
-  - Join game gets a host:port text field (default localhost:7777) and
-    a backspace key binding.
-  - Start server starts a server in this JVM and joins it
-    automatically.
-  - Resume returns to whichever session is running.
- - Multiple windows: several client sketches can run in one REPL so
-   you can test locally.
- - Debug view: adds session mode, player id, snapshot age and server
-   tick.
- - README: updated with the architecture and CLI usage.
- - 13 small commits, each evaluated in your nREPL, with no unit tests
-   this session.
- 
- 
- 
 ## Complete the blob behavior 
  - (`fsm`, not wired in yet)
  - Blobs should try to not collide with other blobs (check the distance system)
