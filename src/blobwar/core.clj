@@ -38,6 +38,8 @@
    [blobwar.systems.playercontrol]
    [blobwar.systems.selection]
    [blobwar.systems.time]
+   [blobwar.systems.appstate]
+   [blobwar.systems.menu]
    ))
 
 ;; TODO points
@@ -84,40 +86,43 @@
 (def start-state
   {:_INFO "Right mouse to PAN view, mouse wheel to zoom. Left mouse to select"
 
-   :systems [
-             (blobwar.systems.dbgview/->Sys "Debug text drawing system")
-             (blobwar.systems.time/->Sys "Time system")
-             (blobwar.systems.playercontrol/->Sys {:id :player-1 :description "Player control system"})
-             (blobwar.systems.drawing/->Sys "Drawing system")
-             (blobwar.systems.blobspawn/->Sys "Blob spawning system")
-             (blobwar.systems.selection/->Sys {:id :player-1 :description "Selection system"})
-             (blobwar.systems.movement/->Sys "Movement system")
-             (blobwar.systems.distance/->Sys "Distance system")
-             (blobwar.systems.command/->Sys "Command system" )
+   ;; Key bindings: key-code (or raw character) -> action
+   :keyboard {:key-codes {27 :escape
+                          38 :up
+                          40 :down
+                          10 :select}
+              :raw-keys {\u00A7 :toggle-debug}}
 
-             (blobwar.systems.events/->Sys "Event system")
-             ]
+   ;; Application phase, driven by the appstate system via the app fsm
+   :app {:state :main-menu
+         :game-ongoing? false
+         :debug-visible? true
+         :menu {:focus 0}}
+
+   ;; Systems grouped per app state. The group matching [:app :state] runs
+   ;; (falling back to :menu), followed by the :app group which always runs.
+   :systems {:game [(blobwar.systems.time/->Sys "Time system")
+                    (blobwar.systems.playercontrol/->Sys {:id :player-1 :description "Player control system"})
+                    (blobwar.systems.drawing/->Sys "Drawing system")
+                    (blobwar.systems.blobspawn/->Sys "Blob spawning system")
+                    (blobwar.systems.selection/->Sys {:id :player-1 :description "Selection system"})
+                    (blobwar.systems.movement/->Sys "Movement system")
+                    (blobwar.systems.distance/->Sys "Distance system")
+                    (blobwar.systems.command/->Sys "Command system")]
+
+             :menu [(blobwar.systems.menu/->Sys "Menu system")]
+
+             :app [(blobwar.systems.appstate/->Sys "App state system")
+                   (blobwar.systems.dbgview/->Sys "Debug text drawing system")
+                   (blobwar.systems.events/->Sys "Event system")]}
 
    ;;:mouse {   
    ;;        ;; Hash set of buttons pressed
    ;;        :button #{}}
 
    ;;
-   ;; Hash map of entities composing the game-world
-   ;; each entity has  
-   :entity {:entities (hash-map 0 {:name "Entity1"
-                                   :owner :player-1
-                                   :translation (v/vector 200 100)
-                                   :color [85 128 174 255]
-                                   :selected true 
-                                   :size 10 }
-                                1 {:name "Unselected"
-                                   :owner :player-1
-                                   :translation (v/vector 20 110)
-                                   :color [85 72 174 255]
-                                   :selected false 
-                                   :size 8}
-                                )}
+   ;; Hash map of entities composing the game-world, populated when a game starts
+   :entity {:entities {}}
 
    :circle-anim {:color 0
                  :angle 0 }})
@@ -175,18 +180,30 @@
     res))
 
 
+(defn active-systems
+  "Systems for the current app state, followed by the always running :app group"
+  [state]
+  (let [systems (:systems state)]
+    (concat (get systems (get-in state [:app :state]) (:menu systems))
+            (:app systems))))
+
+(declare quit)
+
 (defn update-state
   [state]
   (reset! gamestate state)
-  (-> state
-      (do-systems  (:systems state) ecs/update-sys)
+  (let [new-state (-> state
+                      (do-systems (active-systems state) ecs/update-sys)
 
-      (update-in [:actors (:owner state)] #(merge % (get-actor-data (:navigation state))))
-      (assoc-in [:actors (:owner state) :mouse :x] (q/mouse-x))
-      (assoc-in [:actors (:owner state) :mouse :y] (q/mouse-y))
+                      (update-in [:actors (:owner state)] #(merge % (get-actor-data (:navigation state))))
+                      (assoc-in [:actors (:owner state) :mouse :x] (q/mouse-x))
+                      (assoc-in [:actors (:owner state) :mouse :y] (q/mouse-y))
 
-      ;; to get some visual representation in scene... until rendering of entities is complete
-      (update-in  [:circle-anim] update-circle)))
+                      ;; to get some visual representation in scene... until rendering of entities is complete
+                      (update-in  [:circle-anim] update-circle))]
+    (when (= :quit (get-in new-state [:app :state]))
+      (quit))
+    new-state))
 
 
 (defn draw-circle
@@ -213,7 +230,7 @@
 
 (defn draw-state [state]
   (q/background 240)
-  (do-systems state (:systems state) ecs/draw-sys)
+  (do-systems state (active-systems state) ecs/draw-sys)
   ;;  (draw-circle (:circle-anim state))
   )
 
@@ -249,6 +266,25 @@
         (blobwar.systems.events/post-event ev)      
         (update-in path #(into (hash-set) (disj % button-id))))))
 
+(def escape-key-code 27)
+
+(defn key-action
+  "Resolves the action bound to a key event via the :keyboard bindings in state"
+  [keyboard event]
+  (or (get-in keyboard [:key-codes (:key-code event)])
+      (get-in keyboard [:raw-keys (:raw-key event)])))
+
+(defn- key-pressed
+  "Posts a :key-pressed event with the bound :action. Swallows ESC so it does not close the sketch"
+  [state event]
+  (when (= escape-key-code (:key-code event))
+    (set! (.key (qa/current-applet)) (char 0)))
+  (blobwar.systems.events/post-event
+   state
+   (merge {:id :key-pressed
+           :action (key-action (:keyboard state) event)}
+          event)))
+
 (defn create-sketch
   [title
    setup-parameters]
@@ -270,6 +306,7 @@
    :mouse-released mouse-released
    :mouse-dragged mouse-dragged
    :mouse-clicked mouse-clicked
+   :key-pressed key-pressed
 
    ;; navigation options. Note: this data is also passed along in the state!, nice...
    :navigation {:zoom 1 ; when zoom is less than 1.0, we're zoomed out, and > 1.0 is zoomed in
