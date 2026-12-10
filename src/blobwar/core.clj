@@ -33,6 +33,8 @@
    ;; Networking
    [blobwar.network.wire :as wire]
    [blobwar.network.server :as server]
+   [blobwar.network.client :as client]
+   [blobwar.systems.netclient]
    [blobwar.systems.dbgview]
    [blobwar.systems.command]
    [blobwar.systems.events]
@@ -97,14 +99,20 @@
    :keyboard {:key-codes {27 :escape
                           38 :up
                           40 :down
-                          10 :select}
+                          10 :select
+                          8 :backspace}
               :raw-keys {\u00A7 :toggle-debug}}
 
-   ;; Application phase, driven by the appstate system via the app fsm
+   ;; Application phase, driven by the appstate system via the app fsm.
+   ;; :session is the app state of the ongoing session (resumable), or nil
    :app {:state :main-menu
-         :game-ongoing? false
+         :session nil
          :debug-visible? true
-         :menu {:focus 0}}
+         :menu {:focus 0}
+         :join {:address (str "localhost:" wire/default-port)}}
+
+   ;; Client network state, see blobwar.network.client and the netclient system
+   :net {}
 
    ;; Systems grouped per app state. The group matching [:app :state] runs
    ;; (falling back to :menu), followed by the :app group which always runs.
@@ -117,9 +125,15 @@
                     (blobwar.systems.distance/->Sys "Distance system")
                     (blobwar.systems.command/->Sys "Command system")]
 
+             ;; Simulation runs on the server, entities arrive via the netclient system
+             :online-game [(blobwar.systems.playercontrol/->Sys {:id :player-1 :description "Player control system"})
+                           (blobwar.systems.drawing/->Sys "Drawing system")
+                           (blobwar.systems.selection/->Sys {:id :player-1 :description "Selection system"})]
+
              :menu [(blobwar.systems.menu/->Sys "Menu system")]
 
-             :app [(blobwar.systems.appstate/->Sys "App state system")
+             :app [(blobwar.systems.netclient/->Sys "Network client system")
+                   (blobwar.systems.appstate/->Sys "App state system")
                    (blobwar.systems.dbgview/->Sys "Debug text drawing system")
                    (blobwar.systems.events/->Sys "Event system")]}
 
@@ -181,6 +195,7 @@
     (reset! gamestate state))
   (swap! sketch-states assoc (:title state) state)
   (let [new-state (-> state
+                      client/exchange!
                       (run/do-systems (run/active-systems state) ecs/update-sys)
 
                       (update-in [:actors (:owner state)] #(merge % (get-actor-data (:navigation state))))
@@ -190,6 +205,7 @@
                       ;; to get some visual representation in scene... until rendering of entities is complete
                       (update-in  [:circle-anim] update-circle))]
     (when (= :quit (get-in new-state [:app :state]))
+      (client/exchange! new-state)
       (quit))
     new-state))
 
@@ -295,6 +311,8 @@
    :mouse-dragged mouse-dragged
    :mouse-clicked mouse-clicked
    :key-pressed key-pressed
+   ;; Closing the window ends any online session (connection and hosted server)
+   :on-close (fn [state] (client/exchange! (blobwar.systems.appstate/abort-game state)))
 
    ;; navigation options. Note: this data is also passed along in the state!, nice...
    :navigation {:zoom 1 ; when zoom is less than 1.0, we're zoomed out, and > 1.0 is zoomed in
