@@ -65,7 +65,9 @@
 
 
 (def main-sketch (atom nil)) ;; holds the main quil sketch (window)
-(def gamestate (atom {})) ;; Holds the gamestate (that becomes updated every game cycle)
+(def sketches (atom {})) ;; title -> quil sketch, all client windows in this JVM
+(def gamestate (atom {})) ;; Holds the gamestate of the main sketch (updated every game cycle)
+(def sketch-states (atom {})) ;; title -> latest state of each sketch
 ;;(zp/zprint @gamestate)
 
 ;;(->> (json/read-str (slurp "c:\\tmp\\signals.json") :key-fn keyword)
@@ -175,7 +177,9 @@
 
 (defn update-state
   [state]
-  (reset! gamestate state)
+  (when (identical? (qa/current-applet) @main-sketch)
+    (reset! gamestate state))
+  (swap! sketch-states assoc (:title state) state)
   (let [new-state (-> state
                       (run/do-systems (run/active-systems state) ecs/update-sys)
 
@@ -279,7 +283,7 @@
    :renderer :java2d ; a little blurrier , but able to draw texts 
 
    ;; setup function called only once, during sketch initialization.
-   :setup (fn [] (setup setup-parameters))
+   :setup (fn [] (setup (merge {:title title} setup-parameters)))
 
    :update (fn [state] (update-state state))
    :draw (fn[state] (draw-state state))
@@ -308,10 +312,18 @@
 
 
 (defn quit
-  "closes down the main sketch and exits application"
+  "Closes the current sketch (when called from within one), otherwise the main sketch"
   []
-  (when @main-sketch
-    (.exit @main-sketch)))
+  (when-let [applet (or (qa/current-applet) @main-sketch)]
+    (swap! sketches #(into {} (remove (comp #{applet} val)) %))
+    (.exit applet)))
+
+(defn open-client!
+  "Opens another client window in this JVM, e.g. to test networking locally"
+  [title]
+  (let [sketch (create-sketch title {:owner :player-1})]
+    (swap! sketches assoc title sketch)
+    sketch))
 
 (defn run-headless-server
   "Runs the dedicated server without any quil window, blocks while it runs"
@@ -324,12 +336,13 @@
   (println "In the absence of parantheses, chaos prevails")
   (if (= ":server-headless" (first args))
     (run-headless-server (or (some-> (second args) parse-long) wire/default-port))
-    (reset! main-sketch
-            (create-sketch "Blob war" {:owner :player-1 }))))
+    (reset! main-sketch (open-client! "Blob war"))))
 
 (comment
   ;; Evaluate the below inner form (C-M-x) to start the sketch from the REPL
   (-main)
   ;; Dedicated server only, same as `lein run :server-headless 7777`
   (future (-main ":server-headless" "7777"))
+  ;; A second client window in the same JVM
+  (open-client! "Blob war 2")
   ) 
