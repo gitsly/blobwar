@@ -29,6 +29,10 @@
    ;; Systems
    [blobwar.ecs.EcsSystem :as ecs]
    [blobwar.ecs.run :as run]
+
+   ;; Networking
+   [blobwar.network.wire :as wire]
+   [blobwar.network.server :as server]
    [blobwar.systems.dbgview]
    [blobwar.systems.command]
    [blobwar.systems.events]
@@ -309,14 +313,23 @@
   (when @main-sketch
     (.exit @main-sketch)))
 
+(defn run-headless-server
+  "Runs the dedicated server without any quil window, blocks while it runs"
+  [port]
+  (.join ^Thread (:tick-thread (server/start-server! port))))
+
 (defn -main
-  "Main entry point"
+  "Main entry point. Pass :server-headless [port] to only run a dedicated server"
   [& args]
   (println "In the absence of parantheses, chaos prevails")
-  (reset! main-sketch 
-          (create-sketch "Blob war" {:owner :player-1 })))
+  (if (= ":server-headless" (first args))
+    (run-headless-server (or (some-> (second args) parse-long) wire/default-port))
+    (reset! main-sketch
+            (create-sketch "Blob war" {:owner :player-1 }))))
 
 (comment
   ;; Evaluate the below inner form (C-M-x) to start the sketch from the REPL
   (-main)
+  ;; Dedicated server only, same as `lein run :server-headless 7777`
+  (future (-main ":server-headless" "7777"))
   ) 
