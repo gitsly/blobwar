@@ -141,6 +141,42 @@ Emacs config:
  - Events are sent to the server to drive game-state changes globally 
  - Wire the placeholder `:join-game` / `:start-server` screens (`menu` system, `appfsm`)
  
+> Plan Ready for Review
+ - Approach: a dedicated headless server owns the game state and
+   simulates at 60 Hz (movement is per tick). It sends full entity
+   snapshots at 20 Hz over plain TCP, one EDN message per line, with
+   no new dependencies.
+
+ - Wire format: needs a #math/vector reader, since vectors print with
+   that tag. Snapshots leave out :distance and :selected.
+
+ - Server: a pure core turns client messages into events tagged with
+   the sender. The server assigns player ids and rejects commands on
+   blobs the sender doesn't own. Disconnected players are dropped but
+   their blobs stay. Socket and tick-loop threads are kept in a
+   registry so they can be stopped and restarted from the REPL.
+ - CLI: lein run :server-headless [port] starts the server without
+   opening any quil window.
+ - Client: a new :online-game system group runs a netclient system. It
+   buffers and interpolates snapshots, keeps selection local, and
+   forwards :command / :spawn-blob to the server. Players can only
+   select their own blobs.
+ - New app states: :connecting, :online-game and :connection-lost.
+  - Join game gets a host:port text field (default localhost:7777) and
+    a backspace key binding.
+  - Start server starts a server in this JVM and joins it
+    automatically.
+  - Resume returns to whichever session is running.
+ - Multiple windows: several client sketches can run in one REPL so
+   you can test locally.
+ - Debug view: adds session mode, player id, snapshot age and server
+   tick.
+ - README: updated with the architecture and CLI usage.
+ - 13 small commits, each evaluated in your nREPL, with no unit tests
+   this session.
+ 
+ 
+ 
 ## Complete the blob behavior 
  - (`fsm`, not wired in yet)
  - Blobs should try to not collide with other blobs (check the distance system)
