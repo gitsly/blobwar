@@ -295,8 +295,9 @@
   (q/sketch  
    :size [640 480]
    :title title
-   ;;:renderer :opengl ; font drawing does not work, but crisper graphics
-   :renderer :java2d ; a little blurrier , but able to draw texts 
+   ;; :opengl is P3D, draw screen space overlays with blobwar.graphics/with-screen-space
+   :renderer :opengl
+   ;;:renderer :java2d ; a little blurrier
 
    ;; setup function called only once, during sketch initialization.
    :setup (fn [] (setup (merge {:title title} setup-parameters)))
@@ -357,6 +358,7 @@
     (reset! main-sketch (open-client! "Blob war"))))
 
 (comment
+  ;; Test
   ;; Evaluate the below inner form (C-M-x) to start the sketch from the REPL
   (-main)
   ;; Dedicated server only, same as `lein run :server-headless 7777`
