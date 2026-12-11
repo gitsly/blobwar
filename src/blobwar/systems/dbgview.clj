@@ -1,5 +1,6 @@
 (ns blobwar.systems.dbgview
   (:require [quil.core :as q]
+            [blobwar.graphics :as gfx]
             [zprint.core :as zp]
             [blobwar.ecs.EcsSystem :as ecs]
             [blobwar.systems.events :as events]))
@@ -35,20 +36,16 @@
 (defn- draw-text
   [state]
   (let [text-formatting-width 64]
-    (q/push-matrix)
-    (q/push-style)
-    (q/reset-matrix) ; Loads the identity matrix
-    (q/text-align :left :top)
-    (q/fill 128 128 128)
-    (q/text (str toggle-key-hint "\n"
-                 (zp/zprint-str (summary state (q/current-frame-rate)) text-formatting-width))
-            4
-            4)
-    (when (some? (:debug state))
-      (q/fill 255 0 0)
-      (q/text (zp/zprint-str (:debug state) text-formatting-width) 10 240))
-    (q/pop-style)
-    (q/pop-matrix)))
+    (gfx/with-screen-space
+      (q/text-align :left :top)
+      (q/fill 128 128 128)
+      (q/text (str toggle-key-hint "\n"
+                   (zp/zprint-str (summary state (q/current-frame-rate)) text-formatting-width))
+              4
+              4)
+      (when (some? (:debug state))
+        (q/fill 255 0 0)
+        (q/text (zp/zprint-str (:debug state) text-formatting-width) 10 240)))))
 
 (defn- system-fn
   [state]

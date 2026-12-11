@@ -3,6 +3,7 @@
    [blobwar.components.common :as c]
    [blobwar.ecs.EcsSystem :as ecs]
    [blobwar.entities.utils :as eu]
+   [blobwar.graphics :as gfx]
    [blobwar.systems.events :as events]
 
    [quil.core :as q]
@@ -89,20 +90,15 @@
    sys]
   (let [actor-id (-> sys :definition :id)
         actor (get-in state [:actors actor-id])]
-    (q/push-matrix)
-    (q/reset-matrix) ; Loads the identity matrix
-    (q/stroke 0 0 0 200)
-    (q/fill 0 0 0 10)
-    (if (contains? (-> actor :mouse :button) :left)
-      (do
+    (gfx/with-screen-space
+      (q/stroke 0 0 0 200)
+      (q/fill 0 0 0 10)
+      (when (contains? (-> actor :mouse :button) :left)
         (let [x1 (get-in actor [:mouse :pressed :x])
               y1 (get-in actor [:mouse :pressed :y])
               x2 (get-in actor [:mouse :x])
-              y2 (get-in actor [:mouse :y])
-              width (- x2 x1)
-              height (- y2 y1)]
-          (q/rect x1 y1 width height))))
-    (q/pop-matrix)
+              y2 (get-in actor [:mouse :y])]
+          (q/rect x1 y1 (- x2 x1) (- y2 y1)))))
     state))
 
 

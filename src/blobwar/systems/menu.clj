@@ -4,6 +4,7 @@
 (ns blobwar.systems.menu
   (:require
    [quil.core :as q]
+   [blobwar.graphics :as gfx]
    [blobwar.ecs.EcsSystem :as ecs]
    [blobwar.systems.events :as events]
    [utils.core :as u]))
@@ -190,20 +191,16 @@
         current-screen (screen (:app state))
         items (layout width height current-screen)
         focused (focus state items)]
-    (q/push-matrix)
-    (q/push-style)
-    (q/reset-matrix)
-    (q/text-align :center :center)
-    (q/fill 40)
-    (q/text-size 32)
-    (q/text (:title current-screen) (/ width 2) (* height 0.2))
-    (q/text-size 14)
-    (dorun (map-indexed #(q/text %2 (/ width 2) (+ (* height 0.3) (* %1 line-height)))
-                        (:text current-screen)))
-    (some-> (field-rect width height current-screen) (draw-field (:field current-screen)))
-    (dorun (map-indexed #(draw-item (= %1 focused) %2) items))
-    (q/pop-style)
-    (q/pop-matrix)))
+    (gfx/with-screen-space
+      (q/text-align :center :center)
+      (q/fill 40)
+      (q/text-size 32)
+      (q/text (:title current-screen) (/ width 2) (* height 0.2))
+      (q/text-size 14)
+      (dorun (map-indexed #(q/text %2 (/ width 2) (+ (* height 0.3) (* %1 line-height)))
+                          (:text current-screen)))
+      (some-> (field-rect width height current-screen) (draw-field (:field current-screen)))
+      (dorun (map-indexed #(draw-item (= %1 focused) %2) items)))))
 
 (defrecord Sys[definition]
   ecs/EcsSystem ; Realizes the EcsSystem protocol
