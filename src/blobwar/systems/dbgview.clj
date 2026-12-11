@@ -62,3 +62,32 @@
     (when (get-in state [:app :debug-visible?])
       (draw-text state))
     state))
+
+
+(defn select-paths
+  "Like select-keys, but entries may also be paths (vectors) into nested maps"
+  [data
+   keys-or-paths]
+  (reduce (fn [selected key-or-path]
+            (let [path (if (vector? key-or-path) key-or-path [key-or-path])
+                  value (get-in data path ::missing)]
+              (if (= ::missing value)
+                selected
+                (assoc-in selected path value))))
+          {}
+          keys-or-paths))
+
+(let [data {:name "heppas"
+            :strength 23
+            :weapon {
+                     :name "Death mace"
+                     :type 'cqb
+                     :damage 213
+                     }}]
+
+  (select-paths
+   data
+   [:name [:weapon :damage]])
+  ;; => {:name "heppas"
+  ;;     :weapon {:damage 213}}
+  )
