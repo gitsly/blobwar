@@ -19,3 +19,14 @@
                  (u/if-do true (constantly nil))
                  (u/if-do false #(* % 5))
                  (u/if-do true dec))))))
+
+(deftest should-be-able-to-select-keys-and-nested-paths
+  (testing "Selects plain keys and vector paths, keeping the nesting"
+    (is (= {:name "heppas"
+            :weapon {:damage 213}}
+           (u/select-paths {:name "heppas"
+                            :strength 23
+                            :weapon {:name "Death mace"
+                                     :type 'cqb
+                                     :damage 213}}
+                           [:name [:weapon :damage]])))))
