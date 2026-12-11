@@ -25,6 +25,8 @@
 - Side effects (quit, sockets, threads) happen at the edge, never inside systems:
   - Systems queue network work with `client/request`.
   - `client/exchange!` performs it at the start of `update-state`.
+- Draw screen space overlays with `blobwar.graphics/with-screen-space`, never a bare
+  `q/reset-matrix` (the renderer is P3D, where it also drops the camera).
 - Shared and server systems (and `blobwar.ecs.run`, `blobwar.network.*`) must not call
   quil.
 - The server is authoritative:

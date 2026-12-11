@@ -27,6 +27,7 @@ Without a REPL: `lein test`.
 - `blobwar.components` - specs that define components (`::moving`, `::translated`, `::selectable`), a blob behaviour FSM, and `appfsm` (application phases: main menu, game, ...).
 - `blobwar.entities` - `blob` spec and defaults; `utils` with entity query/update helpers (`get-entities`, `apply-fn-on`, `apply-fn-on-keys`, `add-entity`).
 - `blobwar.systems` - one `Sys` record per system (see below).
+- `blobwar.graphics` - `with-screen-space` for overlays (menu, debug view, selection box). The sketch renders with `:opengl` (P3D), where a bare `q/reset-matrix` also drops the camera and hides everything drawn after it.
 - `blobwar.middlewares.navigation` - quil middleware for pan (right mouse) and zoom (wheel).
 - `euclidean.math` - vector and matrix math; `utils.core` - generic helpers (`if-do`, `in?`, ...).
 
