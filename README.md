@@ -31,7 +31,34 @@ Without a REPL: `lein test`.
 - `blobwar.middlewares.navigation` - quil middleware for pan (right mouse) and zoom (wheel).
 - `euclidean.math` - vector and matrix math; `utils.core` - generic helpers (`if-do`, `in?`, ...).
 
-## ECS in blobwar
+### ECS
+
+The game is written trying to leverage the Entity Component System game design. 
+In Clojure, where most data is already immutable, an entity is dictated by its unique ID mapped to a collection of data / namespaced keys.
+`clojure.spec` acts as the contract defining the valid shape of each component.
+
+How Entities Work in a Clojure + Spec Setup
+• The Entity ID: unique (in game-state) identifier assigned to each entity, 
+
+• Components as Namespaced Keys: Instead of classes or structs, a
+  component is typically a namespaced keyword (like :component/position
+  or :physics/velocity) paired with its data.
+     <-- TODO: further define...
+
+• clojure.spec as the Schema: spec
+  dictates what makes a component valid (e.g., (s/def
+  :component/position (s/keys :req-un [::x ::y]))). It ensures systems
+  don't crash on malformed data and lets you validate state transitions
+  during development or testing. Also, systems will automatically pick-up 
+  entities with the proper data that the system needs to operate on the 
+  entity, which makes the design of the game fun and simple 
+
+• Systems as Pure Functions: Systems take the entire game-state map, query for
+  filters out the entities that are relevant (using spec), and return a
+  new, updated game-state.
+
+
+### ECS in blobwar
 The whole game is one immutable state map. Entities live under `[:entity :entities]` as
 `id -> map`. An entity is a plain map, and a component is a set of keys described by a
 `clojure.spec`; systems select the entities they care about with `s/valid?`.
@@ -64,6 +91,7 @@ flowchart LR
   PC -- ":box-selection / :no-selection" --> SEL[selection]
   BS & CMD & SEL --> EV["events: mark processed"]
 ```
+
 
 ### Application states
 `blobwar.components.appfsm` maps `state -> {command -> new-state}`. The `menu` system
@@ -199,5 +227,5 @@ Emacs config:
  - Blobs in squads should move as one unit, but keep distance to each squad member
 
 ## License
-Copyright �2023 Martin Collberg
+Copyright ©2023 Martin Collberg
 Distributed under the Eclipse Public License version 2.0

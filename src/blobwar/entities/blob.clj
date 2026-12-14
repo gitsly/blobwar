@@ -1,3 +1,7 @@
+;; TODO: further define how this clojure project separates components from entities, seems to be spec's both
+;; Maybe: the entitity is just the unique ID, with it's associated data (that can match a component?)
+
+
 (ns blobwar.entities.blob
   (:require [quil.core :as q]
             [quil.middleware :as m]
@@ -11,7 +15,7 @@
 
 ;; Test spec
 (let [spec ::blob
-      thing {:translation [220 110]
+      thing {:translation [220 123]
              :size 12
              :selected true
              :color [128 255 0 255]
