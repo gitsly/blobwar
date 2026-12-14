@@ -132,7 +132,8 @@
                            (blobwar.systems.drawing/->Sys "Drawing system")
                            (blobwar.systems.selection/->Sys {:id :player-1 :description "Selection system"})]
 
-             :menu [(blobwar.systems.menu/->Sys "Menu system")]
+             :menu [(blobwar.systems.menu/->Sys "Menu system")
+                    (blobwar.systems.time/->Sys "Time system")]
 
              :app [(blobwar.systems.netclient/->Sys "Network client system")
                    (blobwar.systems.appstate/->Sys "App state system")

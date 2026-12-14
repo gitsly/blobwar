@@ -18,6 +18,7 @@
     (-> state
         (assoc :second (t/second now))
         (assoc :minute (t/minute now))
+        (assoc :milli (t/milli now))
         (assoc :dt dt) ; set deltatime in milliseconds
         (assoc :now now)
         (assoc :last-time now))))

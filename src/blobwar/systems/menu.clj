@@ -1,6 +1,12 @@
 ;; Responsibilities: present the client screens that are not the game itself
 ;; (main menu, about, placeholders and confirmations). Selection via mouse or
 ;; keyboard results in :app-command events, handled by the appstate system.
+
+;; TODO:
+;; :time -> :seconds are used to blink the cursor (tigh dependency to
+;; time, how to deal with this hmm), Also :time section in state currently doesn't update
+;; when app is in menu..., but hey, it does when adding the time system to this app state
+
 (ns blobwar.systems.menu
   (:require
    [quil.core :as q]
@@ -174,6 +180,7 @@
 
 (defn- draw-field
   [[x y width height]
+   show-cursor
    value]
   (q/stroke 60)
   (q/stroke-weight 2)
@@ -181,8 +188,11 @@
   (q/rect x y width height 2)
   (q/fill 40)
   (q/text-align :left :center)
-  (q/text (str value "_") (+ x 8) (+ y (/ height 2))) ;; Note: _ is the cursors, lets make it blink
+  (q/text (str value (when show-cursor
+                       "_")) ;; Note: _ is the cursor
+          (+ x 8) (+ y (/ height 2))) 
   (q/text-align :center :center))
+
 
 (defn- draw-menu
   [state]
@@ -190,7 +200,8 @@
         height (q/height)
         current-screen (screen (:app state))
         items (layout width height current-screen)
-        focused (focus state items)]
+        focused (focus state items)
+        milli (-> state :time :milli)]
     (gfx/with-screen-space
       (q/text-align :center :center)
       (q/fill 40)
@@ -199,7 +210,8 @@
       (q/text-size 14)
       (dorun (map-indexed #(q/text %2 (/ width 2) (+ (* height 0.3) (* %1 line-height)))
                           (:text current-screen)))
-      (some-> (field-rect width height current-screen) (draw-field (:field current-screen)))
+      (some-> (field-rect width height current-screen) (draw-field (< (mod milli 500) 200)
+                                                                   (:field current-screen)))
       (dorun (map-indexed #(draw-item (= %1 focused) %2) items)))))
 
 (defrecord Sys[definition]
