@@ -68,6 +68,7 @@
         (assoc-in [:net :inbox] later)
         (update :tick (fnil inc 0)))))
 
+
 (defrecord Sys[definition]
   ecs/EcsSystem ; Realizes the EcsSystem protocol
   (update-sys [_ state]

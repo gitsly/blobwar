@@ -181,7 +181,7 @@
   (q/rect x y width height 2)
   (q/fill 40)
   (q/text-align :left :center)
-  (q/text (str value "_") (+ x 8) (+ y (/ height 2)))
+  (q/text (str value "_") (+ x 8) (+ y (/ height 2))) ;; Note: _ is the cursors, lets make it blink
   (q/text-align :center :center))
 
 (defn- draw-menu

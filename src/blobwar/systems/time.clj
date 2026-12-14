@@ -1,7 +1,10 @@
 (ns blobwar.systems.time
   (:require
    [clj-time [core :as t]]
+   [blobwar.systems.events :as events]
    [blobwar.ecs.EcsSystem :as ecs]))
+
+;; (events/post-event % {:id :app-command :command (:command item)})
 
 
 (defn do-time
@@ -13,7 +16,10 @@
              (t/in-millis (t/interval (:last-time state) now))
              0)]
     (-> state
-        (assoc :dt dt)
+        (assoc :second (t/second now))
+        (assoc :minute (t/minute now))
+        (assoc :dt dt) ; set deltatime in milliseconds
+        (assoc :now now)
         (assoc :last-time now))))
 
 (defn update-time

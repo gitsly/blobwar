@@ -27,7 +27,13 @@
    frame-rate]
   (let [entities  (vals (get-in state [:entity :entities]))]
     (merge
-     (u/if-do (u/select-paths state [[:app :state] [:app :session] [:time :dt] [:navigation :zoom]])
+     (u/if-do (u/select-paths
+               state
+               [[:app :state]
+                [:app :session]
+                [:time]
+                [:navigation :zoom]])
+
               (some? (get-in state [:navigation :zoom]))
               #(update-in % [:navigation :zoom] round-2-decimals))
      {:entities (count entities)
@@ -36,26 +42,25 @@
       :fps (Math/round (double frame-rate))}
      (some->> (network-summary (:net state)) (hash-map :net))
 
-     ;; Add entire state when extreme debugging
-     state
+     ;; select paths for debuggin 
 
      )
-    )
-  )
+    ))
+  
 
-(defn- draw-text
-  [state]
-  (let [text-formatting-width 64]
-    (gfx/with-screen-space
-      (q/text-align :left :top)
-      (q/fill 128 128 128)
-      (q/text (str toggle-key-hint "\n"
-                   (zp/zprint-str (summary state (q/current-frame-rate)) text-formatting-width))
-              4
-              4)
-      (when (some? (:debug state))
-        (q/fill 255 0 0)
-        (q/text (zp/zprint-str (:debug state) text-formatting-width) 10 240)))))
+  (defn- draw-text
+    [state]
+    (let [text-formatting-width 64]
+      (gfx/with-screen-space
+        (q/text-align :left :top)
+        (q/fill 128 128 128)
+        (q/text (str toggle-key-hint "\n"
+                     (zp/zprint-str (summary state (q/current-frame-rate)) text-formatting-width))
+                4
+                4)
+        (when (some? (:debug state))
+          (q/fill 255 0 0)
+          (q/text (zp/zprint-str (:debug state) text-formatting-width) 10 240))))))
 
 (defn- system-fn
   [state]

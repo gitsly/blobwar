@@ -355,10 +355,12 @@
   "Main entry point. Pass :server-headless [port] to only run a dedicated server"
   [& args]
   (println "In the absence of parantheses, chaos prevails")
+  ;; TODO: convert parameters to 'keys' and place in map
   (if (= ":server-headless" (first args))
     (run-headless-server (or (some-> (second args) parse-long) wire/default-port))
     (reset! main-sketch (open-client! "Blob war"))))
 
+;; REMINDER: with evil-mode, use gd and then C-o to come back.
 (comment
   ;; Test
   ;; Evaluate the below inner form (C-M-x) to start the sketch from the REPL
@@ -369,26 +371,3 @@
   (open-client! "Blob war 2")
   ) 
 
-
-
-(comment
-  (let [a {:array [1, 2]}
-        b {:array [1, 3]}
-        common (let [[_ common _] (data/diff a b)]
-                 common)
-        ]
-
-    {:merge (merge a b)
-     :common common  
-     :fin (merge a common)
-     }
-    )
-
-
-  (let [a {:array [nil 1 2]}
-        b {:array [2, 3]} ] 
-    (merge a b))
-
-  (let [a [1 2]
-        b [1 3]
-        [_ _ _] (data/diff a b )]))
