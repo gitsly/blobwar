@@ -25,7 +25,7 @@
   "Minimal overview of the current state, for debugging"
   [state
    frame-rate]
-  (let [entities (vals (get-in state [:entity :entities]))]
+  (let [entities  (vals (get-in state [:entity :entities]))]
     (merge
      (u/if-do (u/select-paths state [[:app :state] [:app :session] [:time :dt] [:navigation :zoom]])
               (some? (get-in state [:navigation :zoom]))
@@ -34,7 +34,14 @@
       :selected (count (filter :selected entities))
       :events (count (get-in state [:event :events]))
       :fps (Math/round (double frame-rate))}
-     (some->> (network-summary (:net state)) (hash-map :net)))))
+     (some->> (network-summary (:net state)) (hash-map :net))
+
+     ;; Add entire state when extreme debugging
+     state
+
+     )
+    )
+  )
 
 (defn- draw-text
   [state]

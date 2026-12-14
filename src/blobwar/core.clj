@@ -3,6 +3,7 @@
    [clojure.spec.alpha :as s]
    [clojure.string :as str]
    [clojure.data.json :as json]
+   [clojure.data :as data]
 
    ;; https://landofquil.clojureverse.org/
    [quil.core :as q]
@@ -116,6 +117,7 @@
 
    ;; Systems grouped per app state. The group matching [:app :state] runs
    ;; (falling back to :menu), followed by the :app group which always runs.
+   ;; See: `ecs/run.clj`
    :systems {:game [(blobwar.systems.time/->Sys "Time system")
                     (blobwar.systems.playercontrol/->Sys {:id :player-1 :description "Player control system"})
                     (blobwar.systems.drawing/->Sys "Drawing system")
@@ -293,7 +295,7 @@
   [title
    setup-parameters]
   (q/sketch  
-   :size [640 480]
+   :size [1024 768]
    :title title
    ;; :opengl is P3D, draw screen space overlays with blobwar.graphics/with-screen-space
    :renderer :opengl
@@ -366,3 +368,27 @@
   ;; A second client window in the same JVM
   (open-client! "Blob war 2")
   ) 
+
+
+
+(comment
+  (let [a {:array [1, 2]}
+        b {:array [1, 3]}
+        common (let [[_ common _] (data/diff a b)]
+                 common)
+        ]
+
+    {:merge (merge a b)
+     :common common  
+     :fin (merge a common)
+     }
+    )
+
+
+  (let [a {:array [nil 1 2]}
+        b {:array [2, 3]} ] 
+    (merge a b))
+
+  (let [a [1 2]
+        b [1 3]
+        [_ _ _] (data/diff a b )]))
