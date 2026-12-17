@@ -17,6 +17,9 @@
               :snapshot-age-ms (some->> (:received-at latest) (- (:now net)))
               :players (count (:players latest))}))))
 
+(defn- entity-distance
+  [distance])
+
 (defn- round-2-decimals
   [number]
   (/ (Math/round (* 100.0 number)) 100.0))
@@ -37,13 +40,13 @@
               (some? (get-in state [:navigation :zoom]))
               #(update-in % [:navigation :zoom] round-2-decimals))
      {:entities (count entities)
+      :sample-entity (first entities )
       :selected (count (filter :selected entities))
       :events (count (get-in state [:event :events]))
       :fps (Math/round (double frame-rate))}
      (some->> (network-summary (:net state)) (hash-map :net))
 
      ;; select paths for debuggin
-
      )
     ))
 

@@ -17,6 +17,7 @@
 (s/def ::selected boolean?)
 
 
+
 ;;----------------------
 ;; Components that are expected in the game state 
 ;; (for entities to be composed of)
@@ -37,6 +38,16 @@
 ;;(s/valid? ::movement {:velocity [100 200]
 ;;                      :accel [1 2]
 ;;                      :max-velocity 1})
+
+;; Used when troubleshooting vectors (will be visible) assuming world coordinates (not screen space)
+(s/def ::start ::v/vector)
+(s/def ::end ::v/vector)
+
+(s/def ::debug-vector (s/keys :req-un [::start
+                                       ::end
+                                       ::color]))
+
+(s/gen ::debug-vector) ;; AITODO: solve Could not locate clojure/test/check/generators__init.class, clojure/test/check/generators.clj or clojure/test/check/generators.cljc on classpath.
 
 
 ;; Selectable component

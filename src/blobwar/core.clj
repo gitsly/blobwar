@@ -157,7 +157,14 @@
   (q/color-mode :rgb)
   (q/text-font (q/create-font "Hack" 12 true))
   (merge 
-   start-state
+   (let [test-entity {:name "test entity"
+                      :vector [0 100]}]
+
+
+     (-> start-state
+         (eu/add-entity test-entity)))
+
+
    setup-parameters))
 
 
