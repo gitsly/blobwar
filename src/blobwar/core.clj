@@ -20,6 +20,7 @@
 
    ;; Custom quil middlewares
    [blobwar.middlewares.navigation :as nav]
+   [blobwar.graphics :as gfx]
 
    ;; Components
    [blobwar.components.fsm]
@@ -73,6 +74,7 @@
 (def sketches (atom {})) ;; title -> quil sketch, all client windows in this JVM
 (def gamestate (atom {})) ;; Holds the gamestate of the main sketch (updated every game cycle)
 (def sketch-states (atom {})) ;; title -> latest state of each sketch
+(def sketch-size [1024 768])
 ;;(zp/zprint @gamestate)
 
 ;;(->> (json/read-str (slurp "c:\\tmp\\signals.json") :key-fn keyword)
@@ -284,17 +286,19 @@
   [title
    setup-parameters]
   (q/sketch  
-   :size [1024 768]
+   :size sketch-size
    :title title
    ;; :opengl is P3D, draw screen space overlays with blobwar.graphics/with-screen-space
    :renderer :opengl
    ;;:renderer :java2d ; a little blurrier
 
-   ;; Processing 4 defaults to displayDensity() on HiDPI screens, which scales the window and offsets mouse coordinates
+   ;; Processing 4 defaults to displayDensity() on HiDPI screens, which doubles the window size
    :settings #(q/pixel-density 1)
 
    ;; setup function called only once, during sketch initialization.
-   :setup (fn [] (setup (merge {:title title} setup-parameters)))
+   :setup (fn []
+            (gfx/reset-surface-scale! sketch-size)
+            (setup (merge {:title title} setup-parameters)))
 
    :update (fn [state] (update-state state))
    :draw (fn[state] (draw-state state))
