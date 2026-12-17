@@ -77,6 +77,20 @@
 ;;                 (< 1 (val %))) (hash-map :a 1 :b 2 )))
 
 
+(defn  recursively-find-matching-spec  
+  [spec data]
+  "Returns a vector with the data matching the specification, recursively traverses the passed data structure"
+  (let [safe-is-valid? (fn [spec data ]
+                         (try 
+                           (when (s/valid? spec data)
+                             data)
+                           (catch Exception e
+                             ;; silently catch exceptions encountering when trying out spec
+                             )))]
+    (->> data
+         (tree-seq coll? seq)
+         (filterv #(safe-is-valid? spec %)))))
+
 (defn add-entity
   [state
    entity]
