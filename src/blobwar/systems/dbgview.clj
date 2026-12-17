@@ -42,11 +42,11 @@
       :fps (Math/round (double frame-rate))}
      (some->> (network-summary (:net state)) (hash-map :net))
 
-     ;; select paths for debuggin 
+     ;; select paths for debuggin
 
      )
     ))
-  
+
 
   (defn- draw-text
     [state]
@@ -60,7 +60,7 @@
                 4)
         (when (some? (:debug state))
           (q/fill 255 0 0)
-          (q/text (zp/zprint-str (:debug state) text-formatting-width) 10 240))))))
+          (q/text (zp/zprint-str (:debug state) text-formatting-width) 10 240)))))
 
 (defn- system-fn
   [state]
