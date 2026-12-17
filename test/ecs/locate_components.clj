@@ -1,6 +1,7 @@
 (ns utils.locate-components
   (:require
    [clojure.test :refer [deftest is testing]]
+   [clojure.walk :refer :all]
    [utils.core :as u]
    [blobwar.components.fsm]
    [blobwar.components.common :as c]
@@ -10,6 +11,7 @@
    [blobwar.entities.blob]
    [blobwar.entities.utils :as eu]
    ))
+
 
 (s/valid? ::v/vector [12 123])
 
@@ -28,19 +30,18 @@
       
       num-entities (count (-> data :root :entities ))
 
-      find-entities-matching-spec  (fn [data spec]
-                                     (try 
-                                       (when (s/valid? spec data)
-                                         data)
-                                       (catch Exception e
-                                         ))
+      is-valid? (fn [spec data ] (try 
+                                   (when (s/valid? spec data)
+                                     data)
+                                   (catch Exception e ;; silently catch exceptions encountering when trying out spec
+                                     )))
 
+      find-entities-matching-spec  (fn [spec data]
+                                     (walk print #(is-valid? spec %) data)
                                      )
-
-
       ]
 
-  (find-entities-matching-spec data ::v/vector)  
+  (find-entities-matching-spec ::v/vector data)  
 
   )
 
