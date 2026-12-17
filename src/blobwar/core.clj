@@ -1,6 +1,8 @@
 (ns blobwar.core
   (:require
    [clojure.spec.alpha :as s]
+   [clojure.spec.gen.alpha :as gen]
+
    [clojure.string :as str]
    [clojure.data.json :as json]
    [clojure.data :as data]
@@ -133,6 +135,7 @@
                            (blobwar.systems.selection/->Sys {:id :player-1 :description "Selection system"})]
 
              :menu [(blobwar.systems.menu/->Sys "Menu system")
+                    (blobwar.systems.drawing/->Sys "Drawing system")
                     (blobwar.systems.time/->Sys "Time system")]
 
              :app [(blobwar.systems.netclient/->Sys "Network client system")
@@ -151,19 +154,22 @@
    :circle-anim {:color 0
                  :angle 0 }})
 
+
 (defn setup
   [setup-parameters]
   (q/frame-rate 60)
   (q/color-mode :rgb)
   (q/text-font (q/create-font "Hack" 12 true))
   (merge 
-   (let [test-entity {:name "test entity"
-                      :vector [0 100]}]
-
+   (let [test-entity
+         {:name "test entity"
+          :start [0 100]
+          :end [200 200]
+          :color [0 0 255 170]}
+         ]
 
      (-> start-state
          (eu/add-entity test-entity)))
-
 
    setup-parameters))
 
@@ -219,34 +225,9 @@
       (quit))
     new-state))
 
-
-(defn draw-circle
-  [state]
-  (q/fill (:color state) 255 255 128)
-  (q/stroke 0 0 0 128)
-  (q/stroke-weight 2)
-                                        ; Calculate x and y coordinates of the circle.
-  (let [angle (:angle state)
-        x (* 150 (q/cos angle))
-        y (* 150 (q/sin angle))
-        sz (* 200 (q/sin angle))]
-                                        ; Move origin point to the center of the sketch.
-
-    (q/with-translation [(/ (q/width) 2)
-                         (/ (q/height) 2)]
-                                        ; Draw the circle.
-      (q/ellipse x y 100 100))
-
-    (q/with-translation [(+ 120 (/ (q/width) 2))
-                         (/ (q/height) 2)]
-                                        ; Draw the circle.
-      (q/ellipse x y sz 200))))
-
 (defn draw-state [state]
   (q/background 240)
-  (run/do-systems state (run/active-systems state) ecs/draw-sys)
-  ;;  (draw-circle (:circle-anim state))
-  )
+  (run/do-systems state (run/active-systems state) ecs/draw-sys))
 
 
 (defn- mouse-dragged
@@ -379,3 +360,12 @@
   (open-client! "Blob war 2")
   ) 
 
+(let [test-entity
+      {:name "test entity"
+       :start [0 100]
+       :end [200 200]
+       :color [0 0 255 170]}
+      ]
+
+  (s/valid? ::c/debug-vector test-entity)
+  )

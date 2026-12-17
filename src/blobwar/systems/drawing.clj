@@ -4,6 +4,7 @@
             [quil.middleware :as m]
             [blobwar.ecs.EcsSystem :as ecs]
             [blobwar.entities.blob :as blob]
+            [blobwar.components.common :as common]
             [clojure.spec.alpha :as s]
             ))
 
@@ -38,13 +39,31 @@
      stroke-color
      stroke-width)))
 
+(defn draw-debug-vector
+  [{[start-x start-y] :start
+    [end-x end-y] :end
+    color :color}]
+  (apply q/stroke color)
+  (apply q/fill color)
+  (q/stroke-weight 2)
+  (q/line start-x start-y end-x end-y))
 
 (defn draw-fn
   [state]
-  (let [drawable-blobs (filter #(s/valid? ::blob/blob %)
-                               (-> state :entity :entities vals))]
+  (let [entities (-> state :entity :entities vals)
+        drawable-blobs (filter #(s/valid? ::blob/blob %)
+                               entities )
+
+        debug-vectors (filter #(s/valid? ::common/debug-vector %)
+                              entities )
+        ]
     (doseq [blob drawable-blobs]
-      (draw-blob blob))))
+      (draw-blob blob))
+
+    (doseq [debug-vector debug-vectors]
+      (draw-debug-vector debug-vector))
+    )
+  )
 
 
 (defrecord Sys[definition]

@@ -5,7 +5,9 @@
   (:require
    [euclidean.math.vector :as v]
    [euclidean.math.matrix :as m]
-   [clojure.spec.alpha :as s]))
+   [clojure.spec.alpha :as s]
+   [clojure.spec.gen.alpha :as gen]
+   ))
 
 ;; Base-specifications
 
@@ -42,12 +44,20 @@
 ;; Used when troubleshooting vectors (will be visible) assuming world coordinates (not screen space)
 (s/def ::start ::v/vector)
 (s/def ::end ::v/vector)
+(s/def ::color (s/coll-of (s/int-in 0 256) :kind vector? :min-count 3 :max-count 4))
 
 (s/def ::debug-vector (s/keys :req-un [::start
                                        ::end
                                        ::color]))
 
-(s/gen ::debug-vector) ;; AITODO: solve Could not locate clojure/test/check/generators__init.class, clojure/test/check/generators.clj or clojure/test/check/generators.cljc on classpath.
+(comment
+  ;; Generates a single debug vector 
+  (gen/generate (s/gen ::debug-vector))
+
+  ;; Generate a number of 
+  (gen/sample (s/gen ::debug-vector))
+  )
+
 
 
 ;; Selectable component

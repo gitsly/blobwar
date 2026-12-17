@@ -1,5 +1,6 @@
 (ns euclidean.math.vector
-  (:require  [clojure.spec.alpha :as s])
+  (:require  [clojure.spec.alpha :as s]
+             [clojure.spec.gen.alpha :as gen])
   (:refer-clojure :exclude [vector]))
 
 (defn- add-hashcode [hash x]
@@ -451,4 +452,7 @@
     (if (and (number? x) (number? y))
       true false)))
 
-(s/def ::vector vector2d-data?)
+(s/def ::vector
+  (s/with-gen vector2d-data?
+    #(let [coordinate (gen/double* {:infinite? false :NaN? false})]
+       (gen/tuple coordinate coordinate))))
