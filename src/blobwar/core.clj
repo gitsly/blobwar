@@ -290,6 +290,9 @@
    :renderer :opengl
    ;;:renderer :java2d ; a little blurrier
 
+   ;; Processing 4 defaults to displayDensity() on HiDPI screens, which scales the window and offsets mouse coordinates
+   :settings #(q/pixel-density 1)
+
    ;; setup function called only once, during sketch initialization.
    :setup (fn [] (setup (merge {:title title} setup-parameters)))
 
@@ -360,12 +363,3 @@
   (open-client! "Blob war 2")
   ) 
 
-(let [test-entity
-      {:name "test entity"
-       :start [0 100]
-       :end [200 200]
-       :color [0 0 255 170]}
-      ]
-
-  (s/valid? ::c/debug-vector test-entity)
-  )
