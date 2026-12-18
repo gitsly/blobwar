@@ -24,12 +24,12 @@ Without a REPL: `lein test`.
 - `blobwar.ecs.EcsSystem` - the system protocol: `update-sys` and `draw-sys`.
 - `blobwar.ecs.run` - quil free system runner (`do-systems`, `active-systems`), shared by client and server.
 - `blobwar.network` - `wire` (EDN line format, snapshot projection), `server` (dedicated server: sockets, tick loop) and `client` (connections, edge `exchange!`).
-- `blobwar.components` - specs that define components (`::moving`, `::translated`, `::selectable`), a blob behaviour FSM, and `appfsm` (application phases: main menu, game, ...).
-- `blobwar.entities` - `blob` spec and defaults; `utils` with entity query/update helpers (`get-entities`, `apply-fn-on`, `apply-fn-on-keys`, `add-entity`).
+- `blobwar.components` - every spec, each one defining a component, grouped in category folders: `spatial` (`vector`, `translation`, `movement`), `interaction` (`selection`, `command`), `render` (`appearance`, `debug-vector`) and `event` (`event`, `box-selection`). `blob` composes components into a blob and holds its defaults. Also a blob behaviour FSM and `appfsm` (application phases: main menu, game, ...).
+- `blobwar.entities` - `utils` with entity query/update helpers (`get-entities`, `apply-fn-on`, `apply-fn-on-keys`, `add-entity`). An entity is only an id, so there are no entity specs.
 - `blobwar.systems` - one `Sys` record per system (see below).
 - `blobwar.graphics` - `with-screen-space` for overlays (menu, debug view, selection box), and `reset-surface-scale!` which undoes the Windows display scaling NEWT applies to new OpenGL windows. The sketch renders with `:opengl` (P3D), where a bare `q/reset-matrix` also drops the camera and hides everything drawn after it.
 - `blobwar.middlewares.navigation` - quil middleware for pan (right mouse) and zoom (wheel).
-- `euclidean.math` - vector and matrix math; `utils.core` - generic helpers (`if-do`, `in?`, ...).
+- `euclidean.math` - vector and matrix math (spec free); `utils.core` - generic helpers (`if-do`, `in?`, ...).
 
 ### ECS
 
@@ -60,8 +60,9 @@ How Entities Work in a Clojure + Spec Setup
 
 ### ECS in blobwar
 The whole game is one immutable state map. Entities live under `[:entity :entities]` as
-`id -> map`. An entity is a plain map, and a component is a set of keys described by a
-`clojure.spec`; systems select the entities they care about with `s/valid?`.
+`id -> map`. The entity itself is just the id; the map holds its component data. Every
+spec in `blobwar.components` defines a component (a set of keys), and systems select the
+entities they care about with `s/valid?`.
 
 Systems are records realizing `EcsSystem`, grouped per application state in
 `start-state :systems`. Each frame the group matching `[:app :state]` runs (`:game`,

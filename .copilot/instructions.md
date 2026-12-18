@@ -14,6 +14,9 @@
   `(server/stop-server! port)`.
 
 ## ECS conventions
+- An entity is only its id. Every spec defines a component and lives under
+  `blobwar.components.<category>` (`spatial`, `interaction`, `render`, `event`); no specs in
+  systems, entities or `euclidean.math`.
 - One immutable state map holds everything. Systems are `Sys` records realizing
   `EcsSystem`, grouped per app state under `:systems`; the `:app` group always runs last.
 - Events posted during a frame are dropped at its end. A system that posts an event must
