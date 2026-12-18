@@ -1,6 +1,7 @@
 (ns blobwar.systems.selection
   (:require
-   [blobwar.components.common :as c]
+   [blobwar.components.interaction.selection :as selection]
+   [blobwar.components.event.box-selection :as box-selection]
    [blobwar.ecs.EcsSystem :as ecs]
    [blobwar.entities.utils :as eu]
    [blobwar.graphics :as gfx]
@@ -13,23 +14,18 @@
    ))
 
 
-(s/def ::start ::v/vector)
-(s/def ::end ::v/vector)
+(s/valid? ::box-selection/box-selection {:start [1.0 2]
+                                         :end [1.0 2]})
 
-(s/def ::box-selection (s/keys :req-un [::start ::end]))
-
-(s/valid? ::box-selection {:start [1.0 2]
-                           :end [1.0 2]})
-
-(s/valid? ::box-selection {:start (v/vector 3  5)
-                           :end [1.0 2]})
+(s/valid? ::box-selection/box-selection {:start (v/vector 3  5)
+                                         :end [1.0 2]})
 
 (defn get-selected-entities
   [state
    player-id]
   (filter #(and (= (:owner %) player-id)
                 (:selected %)) 
-          (eu/get-entities state ::c/selectable)))
+          (eu/get-entities state ::selection/selectable)))
 
 
 (defn player-id
@@ -66,7 +62,7 @@
   [state
    event]
   (-> state
-      (eu/apply-fn-on ::c/selectable #(select % event (player-id state)))))
+      (eu/apply-fn-on ::selection/selectable #(select % event (player-id state)))))
 
 (defn on-no-selection
   "Deselect all entities"
@@ -74,7 +70,7 @@
    event]
   (println "deselect: " event)
   (-> state
-      (eu/apply-fn-on ::c/selectable #(deselect % event))))
+      (eu/apply-fn-on ::selection/selectable #(deselect % event))))
 
 (defn- system-fn
   [state]

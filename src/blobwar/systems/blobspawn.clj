@@ -3,7 +3,7 @@
    [blobwar.ecs.EcsSystem :as ecs]
    [blobwar.systems.events :as events]
    [blobwar.entities.utils :as eu]
-   [blobwar.entities.blob :as blob]
+   [blobwar.components.blob :as blob]
    [clojure.spec.alpha :as s]
    [euclidean.math.vector :as v]))
 

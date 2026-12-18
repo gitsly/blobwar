@@ -24,10 +24,10 @@
 
    ;; Components
    [blobwar.components.fsm]
-   [blobwar.components.common :as c]
+   [blobwar.components.interaction.selection :as selection]
+   [blobwar.components.blob]
 
-   ;; Entities (functions to apply to entities with specific set of components)
-   [blobwar.entities.blob]
+   ;; Entity helpers (entities are ids, composed of components)
    [blobwar.entities.utils :as eu]
 
    ;; Systems
@@ -96,7 +96,7 @@
 
 
 ;;(filter #(= (:owner %) :player-1) 
-;;        (eu/get-entities @gamestate ::c/selectable))
+;;        (eu/get-entities @gamestate ::selection/selectable))
 
 (def start-state
   {:_INFO "Right mouse to PAN view, mouse wheel to zoom. Left mouse to select"

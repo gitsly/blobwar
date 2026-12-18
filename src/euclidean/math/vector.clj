@@ -1,6 +1,4 @@
 (ns euclidean.math.vector
-  (:require  [clojure.spec.alpha :as s]
-             [clojure.spec.gen.alpha :as gen])
   (:refer-clojure :exclude [vector]))
 
 (defn- add-hashcode [hash x]
@@ -442,17 +440,3 @@
 
 (defmethod print-dup Vector4D [^Vector4D v ^java.io.Writer w]
   (.write w (.toString v)))
-
-
-;;--------- Specs --------
-;; TODO: move to vector ecluidian 
-(defn vector2d-data?
-  [data]
-  (let [[x y] data]
-    (if (and (number? x) (number? y))
-      true false)))
-
-(s/def ::vector
-  (s/with-gen vector2d-data?
-    #(let [coordinate (gen/double* {:infinite? false :NaN? false})]
-       (gen/tuple coordinate coordinate))))

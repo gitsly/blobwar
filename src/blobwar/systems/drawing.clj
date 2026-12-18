@@ -3,8 +3,8 @@
   (:require [quil.core :as q]
             [quil.middleware :as m]
             [blobwar.ecs.EcsSystem :as ecs]
-            [blobwar.entities.blob :as blob]
-            [blobwar.components.common :as common]
+            [blobwar.components.blob :as blob]
+            [blobwar.components.render.debug-vector :as debug-vector]
             [clojure.spec.alpha :as s]
 
             [blobwar.entities.utils :as eu]))
@@ -53,7 +53,7 @@
   [state]
   (let [entities (-> state :entity :entities vals)
         drawable-blobs (filter #(s/valid? ::blob/blob %) entities)
-        debug-vectors (eu/recursively-find-matching-spec ::common/debug-vector entities)
+        debug-vectors (eu/recursively-find-matching-spec ::debug-vector/debug-vector entities)
         ]
     (doseq [blob drawable-blobs]
       (draw-blob blob))

@@ -7,17 +7,8 @@
    [blobwar.entities.utils :as eu]
    [euclidean.math.vector :as v]
    [euclidean.math.matrix :as m]
-   [blobwar.components.common :as c]
+   [blobwar.components.interaction.command :as command]
    [clojure.spec.alpha :as s]))
-
-(s/def ::target ::v/vector) ; could it be another entity as well?
-
-(s/def ::command (s/keys :req-un [::target]))
-
-(s/def ::commands (s/coll-of ::command :min-count 0))
-
-;; TODO: move spec to some better location?
-(s/def ::commanded (s/keys :req-un [::commands :c/translation]))
 
 
 (defn command-entity
@@ -102,7 +93,7 @@
       (events/handle :command #(on-command state %))
 
       ;; Update all commanded units
-      (eu/apply-fn-on ::commanded command-entity)))
+      (eu/apply-fn-on ::command/commanded command-entity)))
 
 ;; released, click -> works
 ;; click, released -> only drag works

@@ -10,7 +10,7 @@
    [blobwar.systems.events :as events]
    [blobwar.systems.selection :as sel]
    [blobwar.entities.utils :as eu]
-   [blobwar.components.common :as c]
+   [blobwar.components.interaction.selection :as selection]
    [euclidean.math.vector :as v]
    [euclidean.math.matrix :as m]
    [utils.core :as u]
@@ -50,12 +50,12 @@
                              :view-inv (m/matrix [1.0 0.0 0.0] [0.0 1.0 0.0] [0.0 0.0 1.0])
                              :width 640}}})
 
-(eu/get-entities player-control-test1 ::c/selectable)
+(eu/get-entities player-control-test1 ::selection/selectable)
 (sel/get-selected-entities player-control-test1 :player-1)
 
 (keys
  (filter #(:selected (val %)) 
-         (eu/get-entity-kv player-control-test1 ::c/selectable)))
+         (eu/get-entity-kv player-control-test1 ::selection/selectable)))
 
 (defn on-mouse-click
   [state
@@ -68,7 +68,7 @@
         [px py] (m/transform inv-view-matrix mp)
 
         selected-entity-kvs (filter #(:selected (val %)) 
-                                    (eu/get-entity-kv state ::c/selectable))
+                                    (eu/get-entity-kv state ::selection/selectable))
         no-selection? (empty? selected-entity-kvs)]
 
 

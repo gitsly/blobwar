@@ -2,7 +2,7 @@
   (:require
    [blobwar.ecs.EcsSystem :as ecs]
    [blobwar.entities.utils :as eu]
-   [blobwar.components.common :as c]
+   [blobwar.components.spatial.translation :as translation]
    [euclidean.math.vector :as v]
    [euclidean.math.matrix :as m]
    [utils.core :as uc]
@@ -41,7 +41,7 @@
 
 (defn- system-fn
   [state]
-  (let [entities (eu/get-entities state ::c/translated)
+  (let [entities (eu/get-entities state ::translation/translated)
         distances (distances-by-id entities)]
     (reduce (fn [result {:keys [id]}]
               (assoc-in result [:entity :entities id :distance] (get distances id #{})))

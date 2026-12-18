@@ -2,7 +2,7 @@
   (:require
    [blobwar.ecs.EcsSystem :as ecs]
    [blobwar.entities.utils :as eu]
-   [blobwar.components.common :as c]
+   [blobwar.components.spatial.movement :as movement]
    [euclidean.math.vector :as v]
    [euclidean.math.matrix :as m]
    [clojure.spec.alpha :as s]
@@ -49,7 +49,7 @@
 (defn- system-fn
   [state]
   (-> state
-      (eu/apply-fn-on ::c/moving update-entity)))
+      (eu/apply-fn-on ::movement/moving update-entity)))
 
 (defrecord Sys[definition]
 ecs/EcsSystem
