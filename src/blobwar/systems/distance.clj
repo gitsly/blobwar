@@ -18,8 +18,13 @@
   (let [;; TODO: optimize!
         get-distance (fn[a b]
                        (let[pa (:translation a)
-                            pb (:translation b)]
-                         (v/magnitude (v/sub* pa pb))))] 
+                            pb (:translation b)
+                            vector (v/sub* pa pb)]
+                         {:length (v/magnitude vector)
+                          :vector {:start pa
+                                   :end pb
+                                   :color [0 0 0 10] }}
+                         ))] 
 
     ;; (for [other others]
     ;;   (println (:name entity) "\t->\t" (:name other) ":\t" (get-distance entity other))

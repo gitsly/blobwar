@@ -6,7 +6,8 @@
             [blobwar.entities.blob :as blob]
             [blobwar.components.common :as common]
             [clojure.spec.alpha :as s]
-            ))
+
+            [blobwar.entities.utils :as eu]))
 
 (def non-selected-color [0 0 0 128])
 (def selected-color [147 235 229 128])
@@ -51,11 +52,8 @@
 (defn draw-fn
   [state]
   (let [entities (-> state :entity :entities vals)
-        drawable-blobs (filter #(s/valid? ::blob/blob %)
-                               entities )
-
-        debug-vectors (filter #(s/valid? ::common/debug-vector %)
-                              entities )
+        drawable-blobs (filter #(s/valid? ::blob/blob %) entities)
+        debug-vectors (eu/recursively-find-matching-spec ::common/debug-vector entities)
         ]
     (doseq [blob drawable-blobs]
       (draw-blob blob))
