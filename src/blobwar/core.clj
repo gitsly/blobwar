@@ -75,6 +75,7 @@
 (def gamestate (atom {})) ;; Holds the gamestate of the main sketch (updated every game cycle)
 (def sketch-states (atom {})) ;; title -> latest state of each sketch
 (def sketch-size [1024 768])
+(def escape-key-code 27)
 ;;(zp/zprint @gamestate)
 
 ;;(->> (json/read-str (slurp "c:\\tmp\\signals.json") :key-fn keyword)
@@ -163,16 +164,7 @@
   (q/color-mode :rgb)
   (q/text-font (q/create-font "Hack" 12 true))
   (merge 
-   (let [test-entity
-         {:name "test entity"
-          :start [0 100]
-          :end [200 200]
-          :color [0 0 255 170]}
-         ]
-
-     (-> start-state
-         (eu/add-entity test-entity)))
-
+   start-state
    setup-parameters))
 
 
@@ -263,7 +255,6 @@
         (blobwar.systems.events/post-event ev)      
         (update-in path #(into (hash-set) (disj % button-id))))))
 
-(def escape-key-code 27)
 
 (defn key-action
   "Resolves the action bound to a key event via the :keyboard bindings in state"

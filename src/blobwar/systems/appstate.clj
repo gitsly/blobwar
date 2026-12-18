@@ -9,6 +9,7 @@
    [blobwar.components.appfsm :as fsm]
    [blobwar.network.client :as client]
    [blobwar.network.wire :as wire]
+   [blobwar.entities.utils :as eu]
    [euclidean.math.vector :as v]
    [utils.core :as u]))
 
@@ -26,16 +27,32 @@
                :selected false
                :size 8}))
 
+
 (defn- reset-world
   [state
    entities
    session]
   (let [{:keys [width height] :or {width 640 height 480}} (get-in state [:actors (:owner state)])]
-    (-> state
-        (assoc-in [:entity :entities] entities)
-        (assoc-in [:navigation :position] [(/ width 2.0) (/ height 2.0)])
-        (assoc-in [:navigation :zoom] 1)
-        (assoc-in [:app :session] session))))
+
+    (let [
+          cross-vec1 {:name "CrossHair1, world center"
+                      :start [-10 0]
+                      :end [10 0]
+                      :color [0 128 255 100]}
+          cross-vec2 {:start [0 -10]
+                      :end [0 10]
+                      :color [0 128 255 100]}
+          ]
+      
+      (-> state
+          (assoc-in [:entity :entities] entities)
+
+          (eu/add-entity cross-vec1)
+          (eu/add-entity cross-vec2)
+
+          (assoc-in [:navigation :position] [(/ width 2.0) (/ height 2.0)])
+          (assoc-in [:navigation :zoom] 1)
+          (assoc-in [:app :session] session)))))
 
 (defn new-game
   "Resets the world to a fresh singleplayer session"
