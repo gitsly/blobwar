@@ -12,39 +12,41 @@
            {:a 1})
 
 
-(defn- update-entity
-  [entity
-   others]
-  (let [;; TODO: optimize!
-        get-distance (fn[a b]
-                       (let[pa (:translation a)
-                            pb (:translation b)
-                            vector (v/sub* pa pb)]
-                         {:length (v/magnitude vector)
-                          :vector {:start pa
-                                   :end pb
-                                   :color [0 0 0 10] }}
-                         ))] 
+(defn- get-distance
+  [entity-a
+   entity-b]
+  (let [translation-a (:translation entity-a)
+        translation-b (:translation entity-b)]
+    {:length (v/magnitude (v/sub* translation-a translation-b))
+     :vector {:start translation-a
+              :end translation-b
+              :color [0 0 0 10]}}))
 
-    ;; (for [other others]
-    ;;   (println (:name entity) "\t->\t" (:name other) ":\t" (get-distance entity other))
+(defn- reverse-distance
+  [distance]
+  (update distance :vector #(assoc % :start (:end %) :end (:start %))))
 
-    ;;   )
-    
-    ;;  (eu/apply-fn-on ::c/moving update-entity)
-    ;;   (println (map :id others))
-
-    ;;    (println (:name entity) "\t->\t" (:name (first others))))
-
-    (assoc entity :distance
-           (into (hash-set) (for [other others]
-                              [(:id other) (get-distance entity other)])))))
+(defn- distances-by-id
+  "Map of entity id -> set of [other-id distance], each unordered pair computed once"
+  [entities]
+  (->> (for [[entity-a & remaining] (take-while seq (iterate rest entities))
+             entity-b remaining
+             :let [distance (get-distance entity-a entity-b)]
+             entry [[(:id entity-a) [(:id entity-b) distance]]
+                    [(:id entity-b) [(:id entity-a) (reverse-distance distance)]]]]
+         entry)
+       (reduce (fn [result [id other-entry]]
+                 (update result id (fnil conj #{}) other-entry))
+               {})))
 
 (defn- system-fn
-[state]
-(-> state
-    (eu/apply-fn-on ::c/translated
-                    #(update-entity % (eu/get-entities state ::c/translated) ))))
+  [state]
+  (let [entities (eu/get-entities state ::c/translated)
+        distances (distances-by-id entities)]
+    (reduce (fn [result {:keys [id]}]
+              (assoc-in result [:entity :entities id :distance] (get distances id #{})))
+            state
+            entities)))
 
 (defrecord Sys[definition]
 ecs/EcsSystem
